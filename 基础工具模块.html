@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算法可视化实验室 - 原理级演示（优化版）</title>
+    <style>
+        :root {
+            /* 复用原阳光配色方案 */
+            --bg-body: #fdfbf7;
+            --bg-card: #ffffff;
+            --primary: #f39c12;
+            --primary-hover: #e67e22;
+            --secondary: #16a085;
+            --accent: #3498db;
+            --danger: #e74c3c;
+            --text-main: #2c3e50;
+            --text-light: #7f8c8d;
+            --border: #ececec;
+            --shadow: 0 4px 15px rgba(0,0,0,0.05);
+            --success: #27ae60;
+            --warning: #f1c40f;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        h1 {
+            margin: 20px 0 30px;
+            color: var(--primary);
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        /* 核心布局容器（优化响应式） */
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            background: var(--bg-card);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        /* 标签页导航（优化选中样式） */
+        .tabs {
+            display: flex;
+            background: #fff8e1;
+            border-bottom: 1px solid var(--border);
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .tabs::-webkit-scrollbar { display: none; }
+
+        .tab-btn {
+            flex: 1;
+            min-width: 120px;
+            padding: 15px;
+            border: none;
+            background: transparent;
+            font-size: 16px;
+            cursor: pointer;
+            color: var(--text-light);
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .tab-btn:hover { background: rgba(243, 156, 18, 0.1); color: var(--primary); }
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom: 3px solid var(--primary);
+            background: #fff;
+            position: relative;
+        }
+
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 8px solid transparent;
+            border-right: 8px solid transparent;
+            border-bottom: 8px solid var(--primary);
+        }
+
+        /* 内容区域（优化内边距） */
+        .tab-content { display: none; padding: 20px; }
+        .tab-content.active { display: block; animation: fadeIn 0.4s ease; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 控制面板（优化布局+新增进度条） */
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            align-items: center;
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .progress-wrap {
+            width: 100%;
+            height: 8px;
+            background: #eee;
+            border-radius: 4px;
+            margin-top: 10px;
+            display: none;
+        }
+
+        .progress-wrap.active { display: block; }
+
+        .progress-bar {
+            height: 100%;
+            background: var(--primary);
+            border-radius: 4px;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+            font-size: 14px;
+            flex-grow: 1;
+            min-width: 180px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus { border-color: var(--primary); }
+        input.error { border-color: var(--danger); }
+
+        .input-hint {
+            font-size: 12px;
+            color: var(--text-light);
+            margin-left: 10px;
+            height: 16px;
+            line-height: 16px;
+        }
+
+        .input-hint.error { color: var(--danger); }
+
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            color: white;
+            background-color: var(--primary);
+            min-width: 80px;
+            font-size: 14px;
+        }
+
+        button:hover { 
+            background-color: var(--primary-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 2px 8px rgba(243, 156, 18, 0.2);
+        }
+
+        button:active { transform: translateY(0); }
+        button:disabled { 
+            background-color: #bdc3c7; 
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        button.btn-reset { background-color: var(--danger); }
+        button.btn-secondary { background-color: var(--accent); }
+        button.btn-success { background-color: var(--secondary); }
+        button.btn-auto { background-color: var(--success); }
+
+        /* 可视化区域（强化动画+原理标注） */
+        .visual-area {
+            min-height: 220px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 15px 0;
+            position: relative;
+            padding: 20px;
+            border: 1px solid #f0f0f0;
+            border-radius: 8px;
+            background: #fff;
+        }
+
+        /* 原理说明文本 */
+        .principle-text {
+            position: absolute;
+            top: 10px;
+            left: 20px;
+            font-size: 14px;
+            color: var(--text-light);
+            font-style: italic;
+        }
+
+        /* 通用盒子样式（强化动画+状态） */
+        .box {
+            width: 45px;
+            height: 45px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 18px;
+            background: white;
+            position: relative;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        @media (max-width: 600px) {
+            .box { width: 35px; height: 35px; font-size: 16px; }
+        }
+
+        .box span.index {
+            position: absolute;
+            bottom: -20px;
+            font-size: 10px;
+            color: #999;
+            font-weight: normal;
+        }
+
+        /* 状态强化样式+动画 */
+        .box.current { 
+            border-color: var(--primary); 
+            box-shadow: 0 0 12px rgba(243, 156, 18, 0.5); 
+            transform: scale(1.1); 
+            z-index: 2;
+            animation: pulse 1s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { box-shadow: 0 0 8px rgba(243, 156, 18, 0.4); }
+            to { box-shadow: 0 0 16px rgba(243, 156, 18, 0.6); }
+        }
+
+        .box.compared { 
+            border-color: var(--accent); 
+            background-color: rgba(52, 152, 219, 0.1); 
+        }
+
+        .box.result { 
+            background-color: var(--secondary); 
+            color: white; 
+            border-color: var(--secondary);
+            animation: highlight 1.5s ease;
+        }
+
+        @keyframes highlight {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .box.duplicate { 
+            background-color: #f8d7da; 
+            border-color: var(--danger); 
+            opacity: 0.6;
+            animation: fade 1s ease;
+        }
+
+        @keyframes fade {
+            from { opacity: 1; }
+            to { opacity: 0.6; }
+        }
+
+        .box.stack { 
+            background-color: #fff3cd; 
+            border-color: #ffc107; 
+            margin: 5px;
+            min-width: 180px;
+            width: auto;
+            padding: 0 10px;
+        }
+
+        /* 累加/乘积指示器（优化样式） */
+        .indicator {
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            padding: 8px 12px;
+            background: var(--primary);
+            color: white;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 14px;
+            box-shadow: 0 2px 8px rgba(243, 156, 18, 0.2);
+        }
+
+        /* 箭头指示器（新增） */
+        .arrow {
+            position: absolute;
+            font-size: 20px;
+            color: var(--primary);
+            animation: arrowPulse 1s infinite alternate;
+            z-index: 1;
+        }
+
+        @keyframes arrowPulse {
+            from { opacity: 0.7; }
+            to { opacity: 1; }
+        }
+
+        /* 递归调用栈容器（优化布局） */
+        .stack-container {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin: 0 auto;
+        }
+
+        /* 日志面板（优化分类+滚动） */
+        .log-panel {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+            height: 120px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            color: #555;
+            border: 1px solid #eee;
+            scrollbar-width: thin;
+        }
+
+        .log-panel::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .log-panel::-webkit-scrollbar-thumb {
+            background: #ddd;
+            border-radius: 3px;
+        }
+
+        .log-entry { margin-bottom: 4px; border-bottom: 1px dashed #eee; padding-bottom: 2px; }
+        .log-entry.info { color: var(--text-light); }
+        .log-entry.step { color: var(--primary); font-weight: 500; }
+        .log-entry.result { color: var(--secondary); font-weight: bold; }
+        .log-entry.error { color: var(--danger); font-weight: bold; }
+
+        /* 汉诺塔样式（保留+优化） */
+        .hanoi-container {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            height: 200px;
+            position: relative;
+        }
+
+        .tower {
+            width: 8px;
+            height: 150px;
+            background-color: #666;
+            position: relative;
+            border-radius: 4px 4px 0 0;
+        }
+
+        .tower::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: -46px;
+            width: 100px;
+            height: 8px;
+            background-color: #666;
+            border-radius: 4px;
+        }
+
+        .tower-label {
+            position: absolute;
+            bottom: -25px;
+            left: -10px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .disk {
+            position: absolute;
+            height: 20px;
+            border-radius: 10px;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: all 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <h1>🔧 算法可视化实验室 - 基础工具模块</h1>
+
+    <div class="container">
+        <!-- 标签页导航 -->
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('array-tools')">数组工具</button>
+            <button class="tab-btn" onclick="switchTab('factorial')">阶乘计算</button>
+            <button class="tab-btn" onclick="switchTab('fibonacci')">斐波那契数列</button>
+            <button class="tab-btn" onclick="switchTab('hanoi')">汉诺塔问题</button>
+        </div>
+
+        <!-- 1. 数组工具面板（优化版） -->
+        <div id="array-tools" class="tab-content active">
+            <div class="controls">
+                <input type="text" id="arrayInput" value="1, 3.5, 2, 5, 3.5, 7" placeholder="输入数组（逗号分隔，支持整数/浮点数）">
+                <span id="arrayInputHint" class="input-hint">示例：1, 3.5, 2, 5</span>
+                <button class="btn-reset" onclick="arrayTools.reset()">重置</button>
+                <button onclick="arrayTools.randomArray()">随机生成</button>
+                <button onclick="arrayTools.selectOp('max')">最大值</button>
+                <button onclick="arrayTools.selectOp('min')">最小值</button>
+                <button onclick="arrayTools.selectOp('sum')">求和</button>
+                <button onclick="arrayTools.selectOp('avg')">平均值</button>
+                <button onclick="arrayTools.selectOp('unique')">去重</button>
+                <button id="arrayStepBtn" class="btn-secondary" onclick="arrayTools.step()" disabled>单步执行</button>
+                <button id="arrayAutoBtn" class="btn-auto" onclick="arrayTools.auto()" disabled>自动执行</button>
+                
+                <div class="progress-wrap" id="arrayProgressWrap">
+                    <div class="progress-bar" id="arrayProgressBar"></div>
+                </div>
+            </div>
+            <div class="visual-area" id="arrayVisual">
+                <div class="principle-text">选择操作后，单步/自动演示计算原理</div>
+            </div>
+            <div class="log-panel" id="arrayLog"></div>
+        </div>
+
+        <!-- 2. 阶乘计算面板（优化版） -->
+        <div id="factorial" class="tab-content">
+            <div class="controls">
+                <input type="number" id="factorialInput" value="5" min="0" max="20" placeholder="输入非负整数 n (0-20)">
+                <span id="factorialInputHint" class="input-hint">范围：0-20（避免数值过大）</span>
+                <button class="btn-reset" onclick="factorial.reset()">重置</button>
+                <button onclick="factorial.selectMode('recursive')">递归模式</button>
+                <button onclick="factorial.selectMode('iterative')">迭代模式</button>
+                <button id="factorialStepBtn" class="btn-secondary" onclick="factorial.step()" disabled>单步执行</button>
+                <button id="factorialAutoBtn" class="btn-auto" onclick="factorial.auto()" disabled>自动执行</button>
+                
+                <div class="progress-wrap" id="factorialProgressWrap">
+                    <div class="progress-bar" id="factorialProgressBar"></div>
+                </div>
+            </div>
+            <div class="visual-area" id="factorialVisual">
+                <div class="principle-text">选择模式后，单步/自动演示阶乘计算原理</div>
+            </div>
+            <div class="log-panel" id="factorialLog"></div>
+        </div>
+
+        <!-- 3. 斐波那契数列面板（优化版） -->
+        <div id="fibonacci" class="tab-content">
+            <div class="controls">
+                <input type="number" id="fibonacciInput" value="8" min="1" max="20" placeholder="输入项数 n (1-20)">
+                <span id="fibonacciInputHint" class="input-hint">范围：1-20（避免递归过深）</span>
+                <button class="btn-reset" onclick="fibonacci.reset()">重置</button>
+                <button onclick="fibonacci.selectMode('recursive')">递归模式</button>
+                <button onclick="fibonacci.selectMode('iterative')">迭代模式</button>
+                <button id="fibonacciStepBtn" class="btn-secondary" onclick="fibonacci.step()" disabled>单步执行</button>
+                <button id="fibonacciAutoBtn" class="btn-auto" onclick="fibonacci.auto()" disabled>自动执行</button>
+                
+                <div class="progress-wrap" id="fibonacciProgressWrap">
+                    <div class="progress-bar" id="fibonacciProgressBar"></div>
+                </div>
+            </div>
+            <div class="visual-area" id="fibonacciVisual">
+                <div class="principle-text">选择模式后，单步/自动演示数列生成原理</div>
+            </div>
+            <div class="log-panel" id="fibonacciLog"></div>
+        </div>
+
+        <!-- 4. 汉诺塔问题面板（优化版） -->
+        <div id="hanoi" class="tab-content">
+            <div class="controls">
+                <input type="number" id="hanoiInput" value="3" min="1" max="8" placeholder="输入盘子数量 (1-8)">
+                <span id="hanoiInputHint" class="input-hint">范围：1-8（避免步骤过多）</span>
+                <button class="btn-reset" onclick="hanoi.reset()">重置</button>
+                <button onclick="hanoi.step()">单步演示</button>
+                <button onclick="hanoi.auto()">自动演示</button>
+                <button class="btn-secondary" onclick="hanoi.stopAuto()">停止演示</button>
+                
+                <div class="progress-wrap" id="hanoiProgressWrap">
+                    <div class="progress-bar" id="hanoiProgressBar"></div>
+                </div>
+            </div>
+            <div class="visual-area" id="hanoiVisual">
+                <div class="principle-text">汉诺塔原理：每次只能移动一个盘子，大盘不能压小盘</div>
+                <div class="hanoi-container">
+                    <div class="tower" id="towerA"><div class="tower-label">A(源)</div></div>
+                    <div class="tower" id="towerB"><div class="tower-label">B(辅助)</div></div>
+                    <div class="tower" id="towerC"><div class="tower-label">C(目标)</div></div>
+                </div>
+            </div>
+            <div class="log-panel" id="hanoiLog"></div>
+        </div>
+    </div>
+
+    <script>
+        // 通用工具函数（全面优化）
+        const Utils = {
+            // 日志输出（分类+样式）
+            log: (id, msg, type = 'info') => {
+                const panel = document.getElementById(id);
+                const entry = document.createElement('div');
+                entry.className = `log-entry ${type}`;
+                entry.innerHTML = `> ${msg}`;
+                panel.appendChild(entry);
+                panel.scrollTop = panel.scrollHeight;
+            },
+            // 清空日志
+            clearLog: (id) => document.getElementById(id).innerHTML = '',
+            // 解析数组（增强容错）
+            parseArray: (str) => str.split(/[,，\s]+/).map(item => {
+                const val = parseFloat(item.trim());
+                return isNaN(val) ? null : val;
+            }).filter(item => item !== null),
+            // 创建数组盒子
+            createBox: (val, idx, type = 'normal') => 
+                `<div class="box ${type}" id="box-${idx}">${val}<span class="index">${idx}</span></div>`,
+            // 验证数字输入（实时提示）
+            validateNumber: (val, min, max, hintId) => {
+                const hint = document.getElementById(hintId);
+                const num = parseInt(val);
+                
+                if (isNaN(num)) {
+                    hint.textContent = '请输入有效整数';
+                    hint.className = 'input-hint error';
+                    return null;
+                }
+                
+                if (num < min || num > max) {
+                    hint.textContent = `请输入${min}-${max}之间的整数`;
+                    hint.className = 'input-hint error';
+                    return null;
+                }
+                
+                hint.textContent = hintId.includes('factorial') ? '范围：0-20（避免数值过大）' :
+                                   hintId.includes('fibonacci') ? '范围：1-20（避免递归过深）' :
+                                   hintId.includes('hanoi') ? '范围：1-8（避免步骤过多）' : '';
+                hint.className = 'input-hint';
+                return num;
+            },
+            // 创建递归栈节点
+            createStackNode: (text, isCurrent = false) => 
+                `<div class="box stack ${isCurrent ? 'current' : ''}">${text}</div>`,
+            // 更新进度条
+            updateProgress: (id, current, total) => {
+                const progressBar = document.getElementById(id);
+                const progressWrap = document.getElementById(id.replace('Bar', 'Wrap'));
+                
+                if (total === 0) {
+                    progressWrap.classList.remove('active');
+                    return;
+                }
+                
+                progressWrap.classList.add('active');
+                const percent = (current / total) * 100;
+                progressBar.style.width = `${percent}%`;
+            },
+            // 创建箭头指示器
+            createArrow: (x, y) => `<div class="arrow" style="left: ${x}px; top: ${y}px;">→</div>`
+        };
+
+        // 标签切换逻辑（优化停止所有自动操作）
+        function switchTab(tabId) {
+            // 停止所有自动操作
+            arrayTools.stopAuto();
+            factorial.stopAuto();
+            fibonacci.stopAuto();
+            hanoi.stopAuto();
+            
+            // 切换标签样式
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            document.querySelector(`button[onclick="switchTab('${tabId}')"]`).classList.add('active');
+        }
+
+        // ==========================================
+        // 1. 数组工具模块（全面优化）
+        // 新增：随机生成数组、自动执行、进度条、输入校验、箭头指示
+        // ==========================================
+        const arrayTools = {
+            data: [],
+            currentOp: '', // max/min/sum/avg/unique
+            currentStep: 0,
+            currentResult: 0,
+            visited: [], // 去重用已访问标记
+            isFinished: false,
+            autoTimer: null,
+
+            // 重置
+            reset: function() {
+                this.stopAuto();
+                const raw = document.getElementById('arrayInput').value;
+                this.data = Utils.parseArray(raw);
+                this.currentOp = '';
+                this.currentStep = 0;
+                this.currentResult = 0;
+                this.visited = [];
+                this.isFinished = false;
+
+                Utils.clearLog('arrayLog');
+                Utils.log('arrayLog', `初始化数组: <span>${this.data.join(', ')}</span>`);
+                this.render();
+
+                // 重置进度条
+                Utils.updateProgress('arrayProgressBar', 0, this.data.length);
+                
+                // 禁用按钮
+                document.getElementById('arrayStepBtn').disabled = true;
+                document.getElementById('arrayAutoBtn').disabled = true;
+                
+                // 重置输入提示
+                document.getElementById('arrayInputHint').textContent = '示例：1, 3.5, 2, 5';
+                document.getElementById('arrayInputHint').className = 'input-hint';
+            },
+
+            // 随机生成数组
+            randomArray: function() {
+                this.stopAuto();
+                const length = Math.floor(Math.random() * 6) + 3; // 3-8个元素
+                const arr = [];
+                for (let i = 0; i < length; i++) {
+                    // 随机整数或一位小数
+                    arr.push((Math.random() * 20).toFixed(Math.random() > 0.7 ? 1 : 0));
+                }
+                document.getElementById('arrayInput').value = arr.join(', ');
+                this.reset();
+                Utils.log('arrayLog', '已生成随机数组', 'step');
+            },
+
+            // 选择操作类型（新增输入校验）
+            selectOp: function(op) {
+                if (this.data.length === 0) {
+                    Utils.log('arrayLog', '错误：数组为空！', 'error');
+                    document.getElementById('arrayInputHint').textContent = '错误：数组不能为空';
+                    document.getElementById('arrayInputHint').className = 'input-hint error';
+                    return;
+                }
+
+                this.currentOp = op;
+                this.currentStep = 0;
+                this.currentResult = (op === 'max' || op === 'min') ? this.data[0] : 0;
+                this.visited = [];
+                this.isFinished = false;
+
+                Utils.clearLog('arrayLog');
+                Utils.log('arrayLog', `开始${this.getOpName()}，初始值: <span>${this.currentResult}</span>`, 'step');
+                
+                // 更新进度条
+                Utils.updateProgress('arrayProgressBar', 0, this.data.length);
+                
+                this.render();
+                document.getElementById('arrayStepBtn').disabled = false;
+                document.getElementById('arrayAutoBtn').disabled = false;
+            },
+
+            // 获取操作名称
+            getOpName: function() {
+                const names = {
+                    max: '查找最大值',
+                    min: '查找最小值',
+                    sum: '累加求和',
+                    avg: '累加求平均值',
+                    unique: '遍历去重'
+                };
+                return names[this.currentOp] || '';
+            },
+
+            // 单步执行
+            step: function() {
+                if (this.isFinished || !this.currentOp) return;
+
+                // 步骤完成判断
+                if (this.currentStep >= this.data.length) {
+                    this.isFinished = true;
+                    this.render(true);
+                    
+                    let resultText = '';
+                    switch(this.currentOp) {
+                        case 'max': resultText = `最大值：${this.currentResult}`; break;
+                        case 'min': resultText = `最小值：${this.currentResult}`; break;
+                        case 'sum': resultText = `总和：${this.currentResult}`; break;
+                        case 'avg': resultText = `平均值：${(this.currentResult/this.data.length).toFixed(2)}`; break;
+                        case 'unique': 
+                            const uniqueArr = this.data.filter((_, idx) => !this.visited.includes(idx));
+                            resultText = `去重后数组：${uniqueArr.join(', ')}`; 
+                            break;
+                    }
+                    
+                    Utils.log('arrayLog', `${this.getOpName()}完成！ ${resultText}`, 'result');
+                    document.getElementById('arrayStepBtn').disabled = true;
+                    document.getElementById('arrayAutoBtn').disabled = true;
+                    return;
+                }
+
+                // 执行当前步骤
+                const currentVal = this.data[this.currentStep];
+                switch(this.currentOp) {
+                    case 'max':
+                        this.stepMax(currentVal);
+                        break;
+                    case 'min':
+                        this.stepMin(currentVal);
+                        break;
+                    case 'sum':
+                    case 'avg':
+                        this.stepSum(currentVal);
+                        break;
+                    case 'unique':
+                        this.stepUnique(currentVal);
+                        break;
+                }
+
+                // 更新进度条
+                Utils.updateProgress('arrayProgressBar', this.currentStep + 1, this.data.length);
+                
+                this.render();
+                this.currentStep++;
+            },
+
+            // 最大值单步
+            stepMax: function(val) {
+                Utils.log('arrayLog', `步骤 ${this.currentStep+1}：比较当前最大值 ${this.currentResult} 和 ${val}`, 'step');
+                if (val > this.currentResult) {
+                    this.currentResult = val;
+                    Utils.log('arrayLog', `更新最大值为：${val}`, 'step');
+                } else {
+                    Utils.log('arrayLog', `最大值保持不变：${this.currentResult}`);
+                }
+            },
+
+            // 最小值单步
+            stepMin: function(val) {
+                Utils.log('arrayLog', `步骤 ${this.currentStep+1}：比较当前最小值 ${this.currentResult} 和 ${val}`, 'step');
+                if (val < this.currentResult) {
+                    this.currentResult = val;
+                    Utils.log('arrayLog', `更新最小值为：${val}`, 'step');
+                } else {
+                    Utils.log('arrayLog', `最小值保持不变：${this.currentResult}`);
+                }
+            },
+
+            // 求和单步
+            stepSum: function(val) {
+                Utils.log('arrayLog', `步骤 ${this.currentStep+1}：累加 ${this.currentResult} + ${val}`, 'step');
+                this.currentResult += parseFloat(val);
+                Utils.log('arrayLog', `当前和：${this.currentResult}`, 'step');
+            },
+
+            // 去重单步
+            stepUnique: function(val) {
+                Utils.log('arrayLog', `步骤 ${this.currentStep+1}：检查元素 ${val}（索引${this.currentStep}）`, 'step');
+                if (this.data.indexOf(val) !== this.currentStep) {
+                    this.visited.push(this.currentStep);
+                    Utils.log('arrayLog', `发现重复元素，标记索引${this.currentStep}为重复`, 'step');
+                } else {
+                    Utils.log('arrayLog', `首次出现，保留该元素`);
+                }
+            },
+
+            // 自动执行
+            auto: function() {
+                this.stopAuto();
+                document.getElementById('arrayStepBtn').disabled = true;
+                this.autoTimer = setInterval(() => {
+                    this.step();
+                    if (this.isFinished) {
+                        this.stopAuto();
+                    }
+                }, 800);
+                Utils.log('arrayLog', '开始自动执行...', 'step');
+            },
+
+            // 停止自动执行
+            stopAuto: function() {
+                if (this.autoTimer) {
+                    clearInterval(this.autoTimer);
+                    this.autoTimer = null;
+                    document.getElementById('arrayStepBtn').disabled = this.isFinished;
+                    Utils.log('arrayLog', '已停止自动执行', 'info');
+                }
+            },
+
+            // 渲染可视化（新增箭头指示）
+            render: function(isFinished = false) {
+                const container = document.getElementById('arrayVisual');
+                let html = '';
+
+                // 原理说明
+                const opDesc = {
+                    max: '原理：从第一个元素开始，逐个比较更新最大值',
+                    min: '原理：从第一个元素开始，逐个比较更新最小值',
+                    sum: '原理：从0开始，逐个累加数组元素',
+                    avg: '原理：先求和，再除以数组长度',
+                    unique: '原理：遍历数组，标记重复出现的元素'
+                };
+                html += `<div class="principle-text">${this.currentOp ? opDesc[this.currentOp] : '选择操作后，单步/自动演示计算原理'}</div>`;
+
+                // 生成数组盒子
+                this.data.forEach((val, idx) => {
+                    let cls = 'box';
+                    // 当前步骤元素
+                    if (idx === this.currentStep && !isFinished) cls += ' current';
+                    // 比较过的元素
+                    if (idx < this.currentStep) cls += ' compared';
+                    // 结果元素（最大/最小）
+                    if (isFinished && ((this.currentOp === 'max' && val === this.currentResult) || (this.currentOp === 'min' && val === this.currentResult))) {
+                        cls += ' result';
+                    }
+                    // 重复元素
+                    if (this.currentOp === 'unique' && this.visited.includes(idx)) cls += ' duplicate';
+
+                    html += Utils.createBox(val, idx, cls);
+                    
+                    // 新增：累加箭头
+                    if (this.currentOp === 'sum' && idx === this.currentStep - 1 && !isFinished && this.currentStep > 0) {
+                        const boxEl = document.getElementById(`box-${idx}`);
+                        if (boxEl) {
+                            const x = boxEl.offsetLeft + boxEl.offsetWidth + 10;
+                            const y = boxEl.offsetTop + boxEl.offsetHeight / 2 - 10;
+                            html += Utils.createArrow(x, y);
+                        }
+                    }
+                });
+
+                // 添加结果指示器
+                if (this.currentOp && !isFinished) {
+                    let indicatorText = '';
+                    switch(this.currentOp) {
+                        case 'max': indicatorText = `当前最大值：${this.currentResult}`; break;
+                        case 'min': indicatorText = `当前最小值：${this.currentResult}`; break;
+                        case 'sum': indicatorText = `当前和：${this.currentResult}`; break;
+                        case 'avg': indicatorText = `当前和：${this.currentResult}`; break;
+                        case 'unique': indicatorText = `已检查：${this.currentStep}/${this.data.length}`; break;
+                    }
+                    html += `<div class="indicator">${indicatorText}</div>`;
+                }
+
+                container.innerHTML = html;
+            }
+        };
+
+        // ==========================================
+        // 2. 阶乘计算模块（全面优化）
+        // 新增：自动执行、进度条、输入实时校验、递归栈标注
+        // ==========================================
+        const factorial = {
+            n: 0,
+            mode: '', // recursive/iterative
+            currentStep: 0,
+            currentResult: 1,
+            stack: [], // 递归调用栈
+            isFinished: false,
+            autoTimer: null,
+
+            // 重置
+            reset: function() {
+                this.stopAuto();
+                this.n = 0;
+                this.mode = '';
+                this.currentStep = 0;
+                this.currentResult = 1;
+                this.stack = [];
+                this.isFinished = false;
+
+                Utils.clearLog('factorialLog');
+                document.getElementById('factorialVisual').innerHTML = '<div class="principle-text">选择计算模式后单步执行</div>';
+                
+                // 重置进度条
+                Utils.updateProgress('factorialProgressBar', 0, 0);
+                
+                // 禁用按钮
+                document.getElementById('factorialStepBtn').disabled = true;
+                document.getElementById('factorialAutoBtn').disabled = true;
+                
+                // 重置输入提示
+                document.getElementById('factorialInputHint').textContent = '范围：0-20（避免数值过大）';
+                document.getElementById('factorialInputHint').className = 'input-hint';
+            },
+
+            // 选择计算模式（新增输入校验）
+            selectMode: function(mode) {
+                const input = document.getElementById('factorialInput').value;
+                this.n = Utils.validateNumber(input, 0, 20, 'factorialInputHint');
+
+                if (!this.n) {
+                    Utils.log('factorialLog', '错误：请输入0-20之间的整数！', 'error');
+                    return;
+                }
+
+                this.mode = mode;
+                this.currentStep = 0;
+                this.currentResult = 1;
+                this.stack = [];
+                this.isFinished = false;
+
+                Utils.clearLog('factorialLog');
+                Utils.log('factorialLog', `开始${mode === 'recursive' ? '递归' : '迭代'}计算 ${this.n}!`, 'step');
+                
+                // 更新进度条
+                const totalSteps = this.mode === 'recursive' ? this.n * 2 : this.n + 1;
+                Utils.updateProgress('factorialProgressBar', 0, totalSteps);
+                
+                // 递归模式初始化调用栈
+                if (mode === 'recursive') {
+                    this.stack.push({ n: this.n, status: 'call' }); // call/processing/return
+                }
+
+                this.render();
+                document.getElementById('factorialStepBtn').disabled = false;
+                document.getElementById('factorialAutoBtn').disabled = false;
+            },
+
+            // 单步执行
+            step: function() {
+                if (this.isFinished || !this.mode) return;
+
+                if (this.mode === 'recursive') {
+                    this.stepRecursive();
+                } else {
+                    this.stepIterative();
+                }
+
+                // 更新进度条
+                const totalSteps = this.mode === 'recursive' ? this.n * 2 : this.n + 1;
+                Utils.updateProgress('factorialProgressBar', this.currentStep + 1, totalSteps);
+                
+                this.render();
+            },
+
+            // 递归单步（模拟调用栈）
+            stepRecursive: function() {
+                this.currentStep++;
+                
+                if (this.stack.length === 0) {
+                    this.isFinished = true;
+                    Utils.log('factorialLog', `递归计算完成！ ${this.n}! = ${this.currentResult}`, 'result');
+                    document.getElementById('factorialStepBtn').disabled = true;
+                    document.getElementById('factorialAutoBtn').disabled = true;
+                    return;
+                }
+
+                const top = this.stack[this.stack.length - 1];
+                if (top.status === 'call') {
+                    // 调用阶段
+                    Utils.log('factorialLog', `调用 fact(${top.n})`, 'step');
+                    top.status = 'processing';
+
+                    if (top.n === 0 || top.n === 1) {
+                        // 基线条件
+                        this.currentResult = 1;
+                        Utils.log('factorialLog', `fact(${top.n}) = 1（基线条件）`, 'step');
+                        top.status = 'return';
+                    } else {
+                        // 压入新调用
+                        this.stack.push({ n: top.n - 1, status: 'call' });
+                    }
+                } else if (top.status === 'processing') {
+                    // 处理阶段（返回值计算）
+                    this.currentResult = top.n * this.currentResult;
+                    Utils.log('factorialLog', `fact(${top.n}) = ${top.n} × fact(${top.n-1}) = ${this.currentResult}`, 'step');
+                    top.status = 'return';
+                } else {
+                    // 返回阶段
+                    this.stack.pop();
+                    if (this.stack.length > 0) {
+                        const parent = this.stack[this.stack.length - 1];
+                        Utils.log('factorialLog', `返回 fact(${parent.n}) 的计算`, 'step');
+                    }
+                }
+            },
+
+            // 迭代单步
+            stepIterative: function() {
+                this.currentStep++;
+                
+                if (this.currentStep > this.n) {
+                    this.isFinished = true;
+                    Utils.log('factorialLog', `迭代计算完成！ ${this.n}! = ${this.currentResult}`, 'result');
+                    document.getElementById('factorialStepBtn').disabled = true;
+                    document.getElementById('factorialAutoBtn').disabled = true;
+                    return;
+                }
+
+                if (this.currentStep === 1) {
+                    Utils.log('factorialLog', `初始化结果 = 1`, 'step');
+                } else {
+                    Utils.log('factorialLog', `步骤 ${this.currentStep - 1}：${this.currentResult} × ${this.currentStep - 1} = ${this.currentResult * (this.currentStep - 1)}`, 'step');
+                    this.currentResult *= (this.currentStep - 1);
+                }
+            },
+
+            // 自动执行
+            auto: function() {
+                this.stopAuto();
+                document.getElementById('factorialStepBtn').disabled = true;
+                this.autoTimer = setInterval(() => {
+                    this.step();
+                    if (this.isFinished) {
+                        this.stopAuto();
+                    }
+                }, 1000);
+                Utils.log('factorialLog', '开始自动执行...', 'step');
+            },
+
+            // 停止自动执行
+            stopAuto: function() {
+                if (this.autoTimer) {
+                    clearInterval(this.autoTimer);
+                    this.autoTimer = null;
+                    document.getElementById('factorialStepBtn').disabled = this.isFinished;
+                    Utils.log('factorialLog', '已停止自动执行', 'info');
+                }
+            },
+
+            // 渲染可视化（新增递归栈标注）
+            render: function() {
+                const container = document.getElementById('factorialVisual');
+                let html = '';
+
+                // 原理说明
+                const modeDesc = {
+                    recursive: '递归原理：fact(n) = n × fact(n-1)，直到fact(1)=1',
+                    iterative: '迭代原理：从1开始，依次乘以2、3...n'
+                };
+                html += `<div class="principle-text">${this.mode ? modeDesc[this.mode] : '选择计算模式后单步执行'}</div>`;
+
+                if (this.mode === 'recursive') {
+                    // 递归模式：渲染调用栈
+                    html += '<div class="stack-container">';
+                    this.stack.forEach((item, idx) => {
+                        const isCurrent = idx === this.stack.length - 1;
+                        const statusText = item.status === 'call' ? '调用' : item.status === 'processing' ? '处理' : '返回';
+                        const text = `fact(${item.n})[${statusText}]${item.n > 1 && item.status === 'processing' ? ' → ' + item.n + '×fact(' + (item.n-1) + ')' : ''}`;
+                        html += Utils.createStackNode(text, isCurrent);
+                    });
+                    html += '</div>';
+
+                    // 结果指示器
+                    html += `<div class="indicator">当前结果：${this.currentResult}</div>`;
+                } else if (this.mode === 'iterative') {
+                    // 迭代模式：渲染累积过程
+                    let items = [];
+                    for (let i = 1; i < this.currentStep; i++) {
+                        items.push(i);
+                    }
+                    
+                    items.forEach((num, idx) => {
+                        html += Utils.createBox(num, idx, 'compared');
+                        if (idx < items.length - 1) {
+                            html += Utils.createBox('×', `op-${idx}`, 'current');
+                        }
+                    });
+                    
+                    if (this.currentStep > 1) {
+                        if (items.length > 0) {
+                            html += Utils.createBox('×', 'last-op', 'current');
+                        }
+                        html += Utils.createBox(this.currentResult, items.length + 1, 'result');
+                    }
+
+                    // 步骤指示器
+                    html += `<div class="indicator">步骤 ${this.currentStep}/${this.n}</div>`;
+                }
+
+                container.innerHTML = html;
+            }
+        };
+
+        // ==========================================
+        // 3. 斐波那契数列模块（全面优化）
+        // 新增：自动执行、进度条、输入实时校验、数列生成标注
+        // ==========================================
+        const fibonacci = {
+            n: 0,
+            mode: '', // recursive/iterative
+            currentStep: 0,
+            sequence: [], // 迭代生成的数列
+            stack: [], // 递归调用栈
+            currentVal: 0,
+            isFinished: false,
+            autoTimer: null,
+
+            // 重置
+            reset: function() {
+                this.stopAuto();
+                this.n = 0;
+                this.mode = '';
+                this.currentStep = 0;
+                this.sequence = [];
+                this.stack = [];
+                this.currentVal = 0;
+                this.isFinished = false;
+
+                Utils.clearLog('fibonacciLog');
+                document.getElementById('fibonacciVisual').innerHTML = '<div class="principle-text">选择生成模式后单步执行</div>';
+                
+                // 重置进度条
+                Utils.updateProgress('fibonacciProgressBar', 0, 0);
+                
+                // 禁用按钮
+                document.getElementById('fibonacciStepBtn').disabled = true;
+                document.getElementById('fibonacciAutoBtn').disabled = true;
+                
+                // 重置输入提示
+                document.getElementById('fibonacciInputHint').textContent = '范围：1-20（避免递归过深）';
+                document.getElementById('fibonacciInputHint').className = 'input-hint';
+            },
+
+            // 选择生成模式（新增输入校验）
+            selectMode: function(mode) {
+                const input = document.getElementById('fibonacciInput').value;
+                this.n = Utils.validateNumber(input, 1, 20, 'fibonacciInputHint');
+
+                if (!this.n) {
+                    Utils.log('fibonacciLog', '错误：请输入1-20之间的整数！', 'error');
+                    return;
+                }
+
+                this.mode = mode;
+                this.currentStep = 0;
+                this.sequence = [];
+                this.stack = [];
+                this.currentVal = 0;
+                this.isFinished = false;
+
+                Utils.clearLog('fibonacciLog');
+                Utils.log('fibonacciLog', `开始${mode === 'recursive' ? '递归' : '迭代'}生成斐波那契数列前 ${this.n} 项`, 'step');
+                
+                // 更新进度条
+                const totalSteps = this.mode === 'recursive' ? this.n * 3 : this.n;
+                Utils.updateProgress('fibonacciProgressBar', 0, totalSteps);
+
+                // 初始化
+                if (mode === 'recursive') {
+                    this.stack.push({ n: this.n, status: 'call' });
+                } else {
+                    // 迭代模式初始项
+                    if (this.n >= 1) this.sequence.push(1);
+                    if (this.n >= 2) this.sequence.push(1);
+                    this.currentStep = this.sequence.length;
+                }
+
+                this.render();
+                document.getElementById('fibonacciStepBtn').disabled = false;
+                document.getElementById('fibonacciAutoBtn').disabled = false;
+            },
+
+            // 单步执行
+            step: function() {
+                if (this.isFinished || !this.mode) return;
+
+                if (this.mode === 'recursive') {
+                    this.stepRecursive();
+                } else {
+                    this.stepIterative();
+                }
+
+                // 更新进度条
+                const totalSteps = this.mode === 'recursive' ? this.n * 3 : this.n;
+                Utils.updateProgress('fibonacciProgressBar', this.currentStep + 1, totalSteps);
+                
+                this.render();
+            },
+
+            // 递归单步
+            stepRecursive: function() {
+                this.currentStep++;
+                
+                if (this.stack.length === 0) {
+                    // 生成完整数列
+                    this.sequence = [];
+                    for (let i = 1; i <= this.n; i++) {
+                        this.sequence.push(this.calcFib(i));
+                    }
+                    this.isFinished = true;
+                    Utils.log('fibonacciLog', `递归生成完成！ 数列：${this.sequence.join(', ')}`, 'result');
+                    document.getElementById('fibonacciStepBtn').disabled = true;
+                    document.getElementById('fibonacciAutoBtn').disabled = true;
+                    return;
+                }
+
+                const top = this.stack[this.stack.length - 1];
+                if (top.status === 'call') {
+                    Utils.log('fibonacciLog', `调用 fib(${top.n})`, 'step');
+                    top.status = 'processing';
+
+                    if (top.n === 1 || top.n === 2) {
+                        this.currentVal = 1;
+                        Utils.log('fibonacciLog', `fib(${top.n}) = 1（基线条件）`, 'step');
+                        top.status = 'return';
+                    } else {
+                        // 先压入 fib(n-1) 调用
+                        this.stack.push({ n: top.n - 1, status: 'call' });
+                    }
+                } else if (top.status === 'processing') {
+                    // fib(n-1) 返回后，压入 fib(n-2) 调用
+                    const tempVal = this.currentVal;
+                    this.stack.push({ n: top.n - 2, status: 'call', parentVal: tempVal });
+                } else {
+                    // 返回阶段
+                    this.stack.pop();
+                    if (this.stack.length > 0) {
+                        const parent = this.stack[this.stack.length - 1];
+                        if (parent.parentVal !== undefined) {
+                            // 计算 fib(n) = fib(n-1) + fib(n-2)
+                            this.currentVal = parent.parentVal + this.currentVal;
+                            Utils.log('fibonacciLog', `fib(${parent.n}) = fib(${parent.n-1}) + fib(${parent.n-2}) = ${parent.parentVal} + ${this.currentVal - parent.parentVal} = ${this.currentVal}`, 'step');
+                            parent.status = 'return';
+                        }
+                    }
+                }
+            },
+
+            // 迭代单步
+            stepIterative: function() {
+                this.currentStep++;
+                
+                if (this.currentStep >= this.n) {
+                    this.isFinished = true;
+                    Utils.log('fibonacciLog', `迭代生成完成！ 数列：${this.sequence.join(', ')}`, 'result');
+                    document.getElementById('fibonacciStepBtn').disabled = true;
+                    document.getElementById('fibonacciAutoBtn').disabled = true;
+                    return;
+                }
+
+                const nextVal = this.sequence[this.currentStep - 1] + this.sequence[this.currentStep - 2];
+                this.sequence.push(nextVal);
+                Utils.log('fibonacciLog', `步骤 ${this.currentStep}：fib(${this.currentStep + 1}) = fib(${this.currentStep}) + fib(${this.currentStep - 1}) = ${this.sequence[this.currentStep - 1]} + ${this.sequence[this.currentStep - 2]} = ${nextVal}`, 'step');
+            },
+
+            // 辅助计算斐波那契值
+            calcFib: function(num) {
+                if (num === 1 || num === 2) return 1;
+                return this.calcFib(num - 1) + this.calcFib(num - 2);
+            },
+
+            // 自动执行
+            auto: function() {
+                this.stopAuto();
+                document.getElementById('fibonacciStepBtn').disabled = true;
+                this.autoTimer = setInterval(() => {
+                    this.step();
+                    if (this.isFinished) {
+                        this.stopAuto();
+                    }
+                }, 1000);
+                Utils.log('fibonacciLog', '开始自动执行...', 'step');
+            },
+
+            // 停止自动执行
+            stopAuto: function() {
+                if (this.autoTimer) {
+                    clearInterval(this.autoTimer);
+                    this.autoTimer = null;
+                    document.getElementById('fibonacciStepBtn').disabled = this.isFinished;
+                    Utils.log('fibonacciLog', '已停止自动执行', 'info');
+                }
+            },
+
+            // 渲染可视化（新增数列生成标注）
+            render: function() {
+                const container = document.getElementById('fibonacciVisual');
+                let html = '';
+
+                // 原理说明
+                const modeDesc = {
+                    recursive: '递归原理：fib(n) = fib(n-1)+fib(n-2)，直到fib(1)=fib(2)=1',
+                    iterative: '迭代原理：从前两项开始，依次计算后项=前两项之和'
+                };
+                html += `<div class="principle-text">${this.mode ? modeDesc[this.mode] : '选择生成模式后单步执行'}</div>`;
+
+                if (this.mode === 'recursive' && !this.isFinished) {
+                    // 递归模式：渲染调用栈
+                    html += '<div class="stack-container">';
+                    this.stack.forEach((item, idx) => {
+                        const isCurrent = idx === this.stack.length - 1;
+                        const statusText = item.status === 'call' ? '调用' : item.status === 'processing' ? '处理' : '返回';
+                        const text = `fib(${item.n})[${statusText}]${item.n > 2 && item.status === 'processing' ? ' → fib(' + (item.n-1) + ')+fib(' + (item.n-2) + ')' : ''}`;
+                        html += Utils.createStackNode(text, isCurrent);
+                    });
+                    html += '</div>';
+                    html += `<div class="indicator">当前值：${this.currentVal}</div>`;
+                } else {
+                    // 迭代模式/递归完成：渲染数列生成过程
+                    this.sequence.forEach((val, idx) => {
+                        let cls = 'normal';
+                        // 标记当前计算的项
+                        if (idx === this.sequence.length - 1 && !this.isFinished) cls = 'current';
+                        // 标记相加的两个项
+                        if (this.mode === 'iterative' && this.currentStep > 2 && idx >= this.sequence.length - 3 && idx <= this.sequence.length - 2) {
+                            cls = 'compared';
+                            // 添加加号
+                            if (idx === this.sequence.length - 2) {
+                                html += Utils.createBox('+', `plus-${idx}`, 'current');
+                            }
+                        }
+                        html += Utils.createBox(val, idx + 1, cls);
+                    });
+
+                    // 步骤指示器
+                    html += `<div class="indicator">已生成：${this.sequence.length}/${this.n} 项</div>`;
+                }
+
+                container.innerHTML = html;
+            }
+        };
+
+        // ==========================================
+        // 4. 汉诺塔问题模块（优化版）
+        // 新增：进度条、输入校验、停止按钮、盘子动画优化
+        // ==========================================
+        const hanoi = {
+            diskCount: 0,
+            towers: { A: [], B: [], C: [] },
+            steps: [],
+            currentStep: 0,
+            timer: null,
+
+            reset: function() {
+                this.stopAuto();
+                
+                const input = document.getElementById('hanoiInput').value;
+                this.diskCount = Utils.validateNumber(input, 1, 8, 'hanoiInputHint') || 3;
+                
+                this.towers = { A: [], B: [], C: [] };
+                for (let i = this.diskCount; i >= 1; i--) {
+                    this.towers.A.push(i);
+                }
+                
+                this.steps = [];
+                this.generateSteps(this.diskCount, 'A', 'C', 'B');
+                this.currentStep = 0;
+                
+                // 更新进度条
+                Utils.updateProgress('hanoiProgressBar', 0, this.steps.length);
+                
+                this.render();
+                
+                Utils.clearLog('hanoiLog');
+                Utils.log('hanoiLog', `初始化汉诺塔：${this.diskCount} 个盘子`, 'step');
+                Utils.log('hanoiLog', `总移动步数：${this.steps.length}`, 'info');
+            },
+
+            generateSteps: function(n, from, to, aux) {
+                if (n === 1) {
+                    this.steps.push({ from, to, disk: 1 });
+                    return;
+                }
+                this.generateSteps(n - 1, from, aux, to);
+                this.steps.push({ from, to, disk: n });
+                this.generateSteps(n - 1, aux, to, from);
+            },
+
+            render: function() {
+                document.querySelectorAll('.tower').forEach(tower => {
+                    const label = tower.querySelector('.tower-label');
+                    tower.innerHTML = '';
+                    tower.appendChild(label);
+                });
+                
+                Object.entries(this.towers).forEach(([towerName, disks]) => {
+                    const tower = document.getElementById(`tower${towerName}`);
+                    disks.forEach((diskSize, idx) => {
+                        const disk = document.createElement('div');
+                        disk.className = 'disk';
+                        disk.style.width = `${20 + diskSize * 15}px`;
+                        disk.style.bottom = `${idx * 22}px`;
+                        disk.style.backgroundColor = `hsl(${diskSize * 30}, 70%, 50%)`;
+                        disk.textContent = diskSize;
+                        tower.appendChild(disk);
+                    });
+                });
+            },
+
+            step: function() {
+                if (this.currentStep >= this.steps.length) {
+                    Utils.log('hanoiLog', '演示完成！', 'result');
+                    Utils.updateProgress('hanoiProgressBar', this.steps.length, this.steps.length);
+                    return;
+                }
+                
+                const step = this.steps[this.currentStep];
+                // 移动盘子
+                const disk = this.towers[step.from].pop();
+                this.towers[step.to].push(disk);
+                
+                // 渲染新状态
+                this.render();
+                
+                // 日志输出
+                Utils.log('hanoiLog', `步骤 ${this.currentStep + 1}: 将盘子 ${disk} 从 ${step.from} 移到 ${step.to}`, 'step');
+                
+                // 更新进度条
+                this.currentStep++;
+                Utils.updateProgress('hanoiProgressBar', this.currentStep, this.steps.length);
+            },
+
+            auto: function() {
+                this.stopAuto();
+                this.timer = setInterval(() => {
+                    if (this.currentStep >= this.steps.length) {
+                        this.stopAuto();
+                        Utils.log('hanoiLog', '自动演示完成！', 'result');
+                        Utils.updateProgress('hanoiProgressBar', this.steps.length, this.steps.length);
+                        return;
+                    }
+                    this.step();
+                }, 800);
+                Utils.log('hanoiLog', '开始自动演示...', 'step');
+            },
+
+            stopAuto: function() {
+                if (this.timer) {
+                    clearInterval(this.timer);
+                    this.timer = null;
+                    Utils.log('hanoiLog', '已停止自动演示', 'info');
+                }
+            }
+        };
+
+        // 页面加载初始化 + 输入实时校验
+        window.onload = function() {
+            arrayTools.reset();
+            factorial.reset();
+            fibonacci.reset();
+            hanoi.reset();
+
+            // 输入框实时校验
+            document.getElementById('factorialInput').addEventListener('input', function() {
+                Utils.validateNumber(this.value, 0, 20, 'factorialInputHint');
+            });
+            
+            document.getElementById('fibonacciInput').addEventListener('input', function() {
+                Utils.validateNumber(this.value, 1, 20, 'fibonacciInputHint');
+            });
+            
+            document.getElementById('hanoiInput').addEventListener('input', function() {
+                Utils.validateNumber(this.value, 1, 8, 'hanoiInputHint');
+            });
+            
+            // 数组输入框实时校验
+            document.getElementById('arrayInput').addEventListener('input', function() {
+                const arr = Utils.parseArray(this.value);
+                const hint = document.getElementById('arrayInputHint');
+                if (arr.length === 0 && this.value.trim() !== '') {
+                    hint.textContent = '请输入有效数组（示例：1, 3.5, 2）';
+                    hint.className = 'input-hint error';
+                } else {
+                    hint.textContent = '示例：1, 3.5, 2, 5';
+                    hint.className = 'input-hint';
+                }
+            });
+        };
+    </script>
+</body>
+</html>
