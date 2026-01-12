@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>归并排序可视化（分组归并版）</title>
+    <style>
+        :root {
+            --bg-body: #fdfbf7;      /* 暖白背景 */
+            --primary: #f39c12;      /* 阳光橙 - 合并比较 */
+            --primary-hover: #e67e22;
+            --secondary: #16a085;    /* 青色 - 已排序/合并完成 */
+            --accent: #3498db;       /* 蓝色 - 拆分中 */
+            --danger: #e74c3c;       /* 红色 - 合并赋值 */
+            --merge: #8e44ad;        /* 深紫 - 待合并组 */
+            --text-main: #2c3e50;
+            --node-size: 50px;       /* 数值块大小 */
+            --group-gap: 30px;       /* 组间距 */
+            --inner-gap: 8px;        /* 组内数值块间距 */
+            --connector-color: #ddd; /* 连线颜色 */
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background: var(--bg-body);
+            color: var(--text-main);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            color: var(--primary);
+            font-weight: 300;
+            margin-bottom: 20px;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            padding: 20px;
+            overflow-x: auto;
+            overflow-y: hidden; /* 禁止纵向滚动 */
+        }
+
+        /* 控制栏 */
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #fafafa;
+            border-radius: 8px;
+        }
+
+        #mergeArr {
+            flex-grow: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        #mergeArr:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(243, 156, 18, 0.1);
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            background: var(--primary);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            min-width: 100px;
+        }
+
+        .btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .btn:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        /* 归并分组容器（核心：横向排列，固定高度） */
+        .merge-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 40px; /* 拆分/合并区域间距 */
+            min-height: 300px; /* 固定最小高度，避免页面跳动 */
+            max-height: 400px; /* 限制最大高度，控制页面长度 */
+            padding: 20px 0;
+        }
+
+        /* 分组行：横向排列所有组 */
+        .group-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: var(--group-gap);
+            position: relative;
+            width: 100%;
+            flex-wrap: wrap;
+        }
+
+        /* 归并组样式 */
+        .merge-group {
+            display: flex;
+            gap: var(--inner-gap);
+            align-items: center;
+            padding: 12px 15px;
+            border-radius: 8px;
+            background: #f9f9f9;
+            border: 1px solid #eee;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        /* 组状态样式 */
+        .group-splitting {
+            border-color: var(--accent);
+            background: rgba(52, 152, 219, 0.1);
+        }
+
+        .group-to-merge {
+            border-color: var(--merge);
+            background: rgba(142, 68, 173, 0.1);
+        }
+
+        .group-comparing {
+            border-color: var(--primary);
+            background: rgba(243, 156, 18, 0.1);
+        }
+
+        .group-merging {
+            border-color: var(--danger);
+            background: rgba(231, 76, 60, 0.1);
+        }
+
+        .group-sorted {
+            border-color: var(--secondary);
+            background: rgba(22, 160, 133, 0.1);
+        }
+
+        /* 数值块（保持统一样式） */
+        .num-block {
+            width: var(--node-size);
+            height: var(--node-size);
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            font-weight: 700;
+            color: #333;
+            background: white;
+            border: 1px solid #eee;
+        }
+
+        /* 状态对应的数值块样式 */
+        .group-comparing .num-block {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .group-merging .num-block {
+            background: var(--danger);
+            color: white;
+            border-color: var(--danger);
+        }
+
+        .group-sorted .num-block {
+            background: var(--secondary);
+            color: white;
+            border-color: var(--secondary);
+        }
+
+        /* 组间连线（简化版，避免冗余） */
+        .group-connector {
+            position: absolute;
+            height: 2px;
+            background: var(--connector-color);
+            z-index: 1;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        /* 日志面板（固定高度） */
+        .log-panel {
+            margin-top: 20px;
+            padding: 10px;
+            height: 100px; /* 固定高度 */
+            background: #f8f9fa;
+            border-radius: 6px;
+            border: 1px solid #eee;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+        }
+
+        .log-entry {
+            margin-bottom: 4px;
+            padding-bottom: 2px;
+            border-bottom: 1px dashed #eee;
+        }
+
+        .log-entry span {
+            color: var(--primary);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 算法可视化实验室 - 归并排序</h1>
+    <div class="container">
+        <!-- 控制栏 -->
+        <div class="controls">
+            <input type="text" id="mergeArr" value="5,3,8,4,2,7,1,6" placeholder="输入数组（逗号分隔，如 9,2,7,4,8,1）">
+            <button class="btn" id="resetBtn" onclick="mergeSort.reset()">重置</button>
+            <button class="btn" id="stepBtn" onclick="mergeSort.step()" disabled>单步</button>
+            <button class="btn" id="autoBtn" onclick="mergeSort.auto()" disabled>自动</button>
+        </div>
+
+        <!-- 归并分组容器（核心：按组展示） -->
+        <div class="merge-container" id="mergeContainer">
+            <!-- 拆分后的单元素组行 -->
+            <div class="group-row" id="splitRow"></div>
+            <!-- 合并过程组行 -->
+            <div class="group-row" id="mergeRow"></div>
+        </div>
+
+        <!-- 日志面板 -->
+        <div class="log-panel" id="logPanel"></div>
+    </div>
+
+    <script>
+        // 工具函数
+        const utils = {
+            // 日志输出
+            log: (msg) => {
+                const panel = document.getElementById('logPanel');
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `> ${msg}`;
+                panel.appendChild(entry);
+                panel.scrollTop = panel.scrollHeight;
+            },
+
+            // 清空日志
+            clearLog: () => {
+                document.getElementById('logPanel').innerHTML = '';
+            },
+
+            // 创建数值块
+            createNumBlock: (num) => {
+                const block = document.createElement('div');
+                block.className = 'num-block';
+                block.textContent = num;
+                return block;
+            },
+
+            // 创建归并组
+            createMergeGroup: (arr, state = '') => {
+                const group = document.createElement('div');
+                group.className = `merge-group ${state}`;
+                group.dataset.value = arr.join(','); // 存储组值用于识别
+                arr.forEach(num => group.appendChild(utils.createNumBlock(num)));
+                return group;
+            },
+
+            // 创建组间连线
+            createGroupConnector: (fromGroup, toGroup) => {
+                const connector = document.createElement('div');
+                connector.className = 'group-connector';
+                const fromRect = fromGroup.getBoundingClientRect();
+                const toRect = toGroup.getBoundingClientRect();
+                connector.style.left = `${fromRect.right}px`;
+                connector.style.width = `${toRect.left - fromRect.right}px`;
+                fromGroup.parentNode.appendChild(connector);
+                return connector;
+            }
+        };
+
+        // 归并排序核心逻辑（按组归并，简化层级）
+        const mergeSort = {
+            rawArr: [],        // 原始数组
+            splitGroups: [],   // 拆分后的单元素组
+            mergeGroups: [],   // 待合并/合并中的组
+            currentMergeIdx: 0,// 当前合并索引
+            isRunning: false,  // 是否自动运行
+            timer: null,       // 定时器
+            state: 'idle',     // 状态：idle/split/merging/finished
+
+            // 初始化
+            init: function() {
+                // 解析输入数组
+                const input = document.getElementById('mergeArr').value.trim();
+                this.rawArr = input.split(/[,，\s]+/).map(Number).filter(n => !isNaN(n));
+
+                if (this.rawArr.length < 2) {
+                    alert('请输入至少2个有效数字！');
+                    return;
+                }
+
+                // 重置UI
+                this.resetUI();
+                utils.clearLog();
+                utils.log(`初始化：原始数组 [${this.rawArr.join(', ')}]`);
+
+                // 1. 直接拆分所有元素为单元素组（一步到位，避免多层级）
+                this.splitGroups = this.rawArr.map(num => [num]);
+                const splitRow = document.getElementById('splitRow');
+                splitRow.innerHTML = '';
+                this.splitGroups.forEach(arr => {
+                    const group = utils.createMergeGroup(arr, 'group-splitting');
+                    splitRow.appendChild(group);
+                });
+                utils.log(`拆分完成：生成 ${this.splitGroups.length} 个单元素组`);
+
+                // 初始化合并组（先复制拆分后的组）
+                this.mergeGroups = [...this.splitGroups];
+                this.currentMergeIdx = 0;
+                this.state = 'merging';
+
+                // 渲染初始合并组
+                this.renderMergeGroups();
+
+                // 启用按钮
+                document.getElementById('stepBtn').disabled = false;
+                document.getElementById('autoBtn').disabled = false;
+            },
+
+            // 重置
+            reset: function() {
+                clearInterval(this.timer);
+                this.isRunning = false;
+                this.state = 'idle';
+                this.currentMergeIdx = 0;
+                document.getElementById('autoBtn').textContent = '自动';
+                this.init();
+            },
+
+            // 重置UI
+            resetUI: function() {
+                document.getElementById('splitRow').innerHTML = '';
+                document.getElementById('mergeRow').innerHTML = '';
+                utils.clearLog();
+            },
+
+            // 渲染合并组（核心：按组展示，替换而非新增）
+            renderMergeGroups: function() {
+                const mergeRow = document.getElementById('mergeRow');
+                mergeRow.innerHTML = '';
+
+                // 渲染当前所有合并组
+                this.mergeGroups.forEach((arr, idx) => {
+                    let state = 'group-to-merge';
+                    // 标记当前正在合并的组
+                    if (idx === this.currentMergeIdx || idx === this.currentMergeIdx + 1) {
+                        state = this.state === 'comparing' ? 'group-comparing' : 'group-merging';
+                    }
+                    // 标记已排序的最终组
+                    if (this.mergeGroups.length === 1) {
+                        state = 'group-sorted';
+                    }
+                    
+                    const group = utils.createMergeGroup(arr, state);
+                    mergeRow.appendChild(group);
+                });
+            },
+
+            // 合并两个组（核心：按组归并）
+            mergeTwoGroups: function() {
+                // 合并完成条件：只剩一个组
+                if (this.mergeGroups.length === 1) {
+                    this.state = 'finished';
+                    utils.log(`<span>排序完成</span>！最终结果：[${this.mergeGroups[0].join(', ')}]`);
+                    this.renderMergeGroups();
+                    return true;
+                }
+
+                // 超出索引则进入下一轮合并
+                if (this.currentMergeIdx + 1 >= this.mergeGroups.length) {
+                    this.currentMergeIdx = 0;
+                    utils.log('进入下一轮组合并');
+                    this.renderMergeGroups();
+                    return false;
+                }
+
+                // 取当前要合并的两个组
+                const group1 = this.mergeGroups[this.currentMergeIdx];
+                const group2 = this.mergeGroups[this.currentMergeIdx + 1];
+
+                // 标记比较状态
+                this.state = 'comparing';
+                this.renderMergeGroups();
+                utils.log(`比较组：[${group1.join(', ')}] 和 [${group2.join(', ')}]`);
+
+                // 延迟执行合并（视觉反馈）
+                setTimeout(() => {
+                    this.state = 'merging';
+                    // 合并两个有序组（归并核心逻辑）
+                    const mergedArr = [];
+                    let i = 0, j = 0;
+                    while (i < group1.length && j < group2.length) {
+                        if (group1[i] <= group2[j]) {
+                            mergedArr.push(group1[i]);
+                            i++;
+                        } else {
+                            mergedArr.push(group2[j]);
+                            j++;
+                        }
+                    }
+                    mergedArr.push(...group1.slice(i));
+                    mergedArr.push(...group2.slice(j));
+
+                    // 替换原两个组为新合并的组
+                    this.mergeGroups.splice(this.currentMergeIdx, 2, mergedArr);
+                    utils.log(`合并完成：[${group1.join(', ')}] + [${group2.join(', ')}] = [${mergedArr.join(', ')}]`);
+
+                    // 更新合并索引
+                    this.currentMergeIdx += 1;
+                    this.state = 'merging';
+                    this.renderMergeGroups();
+                }, 800);
+
+                return false;
+            },
+
+            // 单步执行
+            step: function() {
+                if (this.state === 'finished') return;
+                const isFinished = this.mergeTwoGroups();
+                if (isFinished) {
+                    clearInterval(this.timer);
+                    this.isRunning = false;
+                    document.getElementById('autoBtn').textContent = '自动';
+                }
+            },
+
+            // 自动执行
+            auto: function() {
+                if (this.isRunning) {
+                    clearInterval(this.timer);
+                    this.isRunning = false;
+                    document.getElementById('autoBtn').textContent = '自动';
+                    return;
+                }
+
+                this.isRunning = true;
+                document.getElementById('autoBtn').textContent = '暂停';
+                this.timer = setInterval(() => {
+                    const isFinished = this.mergeTwoGroups();
+                    if (isFinished) {
+                        clearInterval(this.timer);
+                        this.isRunning = false;
+                        document.getElementById('autoBtn').textContent = '自动';
+                    }
+                }, 1500);
+            }
+        };
+
+        // 页面加载初始化
+        window.onload = () => {
+            mergeSort.init();
+        };
+    </script>
+</body>
+</html>

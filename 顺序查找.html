@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算法可视化 - 顺序查找 (Linear Search)</title>
+    <style>
+        :root {
+            --bg-body: #fdfbf7;
+            --bg-card: #ffffff;
+            --primary: #f39c12;
+            --primary-hover: #e67e22;
+            --danger: #e74c3c;
+            --text-main: #2c3e50;
+            --text-light: #7f8c8d;
+            --border: #ececec;
+            --shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        h1 {
+            margin: 20px 0 30px;
+            color: var(--primary);
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: var(--bg-card);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .tab-content { padding: 30px; }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+            align-items: center;
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+            font-size: 14px;
+            flex-grow: 1;
+        }
+
+        input:focus { border-color: var(--primary); }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            color: white;
+            background-color: var(--primary);
+            min-width: 100px;
+        }
+
+        button:hover { background-color: var(--primary-hover); }
+        button:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+        button.btn-reset { background-color: var(--danger); }
+
+        .visual-area {
+            min-height: 150px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 20px 0;
+            position: relative;
+            padding: 20px 0;
+        }
+
+        .box {
+            width: 45px;
+            height: 45px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 18px;
+            background: white;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .box span.index {
+            position: absolute;
+            bottom: -20px;
+            font-size: 10px;
+            color: #999;
+            font-weight: normal;
+        }
+
+        .box.active { border-color: var(--primary); box-shadow: 0 0 8px rgba(243, 156, 18, 0.4); transform: scale(1.05); z-index: 2;}
+        .box.success { background-color: #16a085; color: white; border-color: #16a085; }
+        .box.fail { background-color: var(--danger); color: white; border-color: var(--danger); }
+
+        .log-panel {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+            height: 100px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            color: #555;
+            border: 1px solid #eee;
+        }
+        .log-entry { margin-bottom: 4px; border-bottom: 1px dashed #eee; padding-bottom: 2px; }
+        .log-entry span { color: var(--primary); font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>🔍 算法可视化实验室 - 顺序查找</h1>
+    <div class="container">
+        <div class="tab-content">
+            <div class="controls">
+                <input type="text" id="linearArr" value="18, 5, 23, 9, 42, 11" placeholder="输入数组 (逗号分隔)">
+                <input type="number" id="linearTarget" value="9" placeholder="目标" style="max-width: 80px;">
+                <button onclick="linear.init()">重置</button>
+                <button id="btn-linear-step" onclick="linear.step()" disabled>单步</button>
+                <button id="btn-linear-auto" onclick="linear.auto()" disabled>自动</button>
+            </div>
+            <div class="visual-area" id="linear-visual"></div>
+            <div class="log-panel" id="linear-log"></div>
+        </div>
+    </div>
+
+    <script>
+        // 通用工具函数
+        const Utils = {
+            log: (id, msg) => {
+                const panel = document.getElementById(id);
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `> ${msg}`;
+                panel.appendChild(entry);
+                panel.scrollTop = panel.scrollHeight;
+            },
+            clearLog: (id) => document.getElementById(id).innerHTML = '',
+            parseArray: (str) => str.split(/[,，\s]+/).map(n => parseInt(n.trim())).filter(n => !isNaN(n))
+        };
+
+        // 顺序查找核心逻辑
+        const linear = {
+            data: [], target: null, curr: 0, timer: null, state: 'idle',
+            
+            init: function() {
+                this.stop();
+                const raw = document.getElementById('linearArr').value;
+                this.data = Utils.parseArray(raw);
+                this.target = parseInt(document.getElementById('linearTarget').value);
+                this.curr = 0;
+                this.state = 'running';
+                
+                Utils.clearLog('linear-log');
+                Utils.log('linear-log', `开始顺序查找，目标: <span>${this.target}</span>`);
+                this.render();
+                
+                document.getElementById('btn-linear-step').disabled = false;
+                document.getElementById('btn-linear-auto').disabled = false;
+            },
+
+            render: function() {
+                const container = document.getElementById('linear-visual');
+                container.innerHTML = this.data.map((val, idx) => {
+                    let cls = 'box';
+                    if (this.state !== 'idle' && idx === this.curr) cls += ' active';
+                    return `<div class="${cls}" id="l-box-${idx}">${val}<span class="index">${idx}</span></div>`;
+                }).join('');
+            },
+
+            step: function() {
+                if (this.state !== 'running') return;
+
+                const boxes = document.querySelectorAll('#linear-visual .box');
+                if(this.curr > 0 && this.curr < this.data.length) boxes[this.curr-1].classList.remove('active');
+
+                if (this.curr >= this.data.length) {
+                    this.state = 'finished';
+                    Utils.log('linear-log', `未找到目标 ${this.target}`);
+                    this.stop();
+                    return;
+                }
+
+                this.render(); 
+                const currentVal = this.data[this.curr];
+                const currentBox = document.getElementById(`l-box-${this.curr}`);
+
+                Utils.log('linear-log', `检查索引 ${this.curr}: 值 ${currentVal}`);
+
+                if (currentVal === this.target) {
+                    currentBox.classList.add('success');
+                    Utils.log('linear-log', `<span>成功找到!</span> 索引: ${this.curr}`);
+                    this.state = 'found';
+                    this.stop();
+                } else {
+                    currentBox.classList.add('fail');
+                    setTimeout(() => currentBox.classList.remove('fail'), 800);
+                    this.curr++;
+                }
+            },
+
+            auto: function() {
+                if(this.state !== 'running') return;
+                document.getElementById('btn-linear-step').disabled = true;
+                document.getElementById('btn-linear-auto').disabled = true;
+                this.step();
+                this.timer = setInterval(() => this.step(), 1000);
+            },
+
+            stop: function() {
+                if(this.timer) clearInterval(this.timer);
+                document.getElementById('btn-linear-step').disabled = this.state === 'running' ? false : true;
+                document.getElementById('btn-linear-auto').disabled = this.state === 'running' ? false : true;
+            }
+        };
+
+        // 初始化
+        linear.init();
+    </script>
+</body>
+</html>

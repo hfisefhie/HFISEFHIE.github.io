@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算法可视化集合 - 选择排序（大尺寸柱状图版）</title>
+    <style>
+        :root {
+            --bg-body: #fdfbf7;      /* 暖白背景 */
+            --primary: #f39c12;      /* 阳光橙 - 最小值标记 */
+            --primary-hover: #e67e22;
+            --secondary: #16a085;    /* 青色 - 已排序 */
+            --accent: #3498db;       /* 蓝色 - 正在比较 */
+            --danger: #e74c3c;       /* 红色 - 交换 */
+            --text-main: #2c3e50;
+            --text-light: #7f8c8d;
+            --border: #ececec;
+            --shadow: 0 4px 15px rgba(0,0,0,0.05);
+            --bar-width: 60px;       /* 大尺寸：柱状图宽度60px */
+            --bar-base-height: 12px; /* 大尺寸：数值1对应12px高度 */
+            --bar-min-height: 30px;  /* 大尺寸：最小高度30px */
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        h1 {
+            margin: 20px 0 30px;
+            color: var(--primary);
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;       /* 大尺寸：容器最大宽度1100px */
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .tabs {
+            display: flex;
+            background: #fff8e1;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: transparent;
+            font-size: 16px;
+            cursor: pointer;
+            color: var(--text-light);
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .tab-btn:hover { 
+            background: rgba(243, 156, 18, 0.1); 
+            color: var(--primary); 
+        }
+        
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom: 3px solid var(--primary);
+            background: white;
+        }
+
+        .tab-content { 
+            display: none; 
+            padding: 30px; 
+        }
+        .tab-content.active { 
+            display: block; 
+            animation: fadeIn 0.4s ease; 
+        }
+
+        @keyframes fadeIn { 
+            from { opacity: 0; transform: translateY(5px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+            align-items: center;
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+            font-size: 14px;
+            flex-grow: 1;
+        }
+
+        input:focus { 
+            border-color: var(--primary); 
+            box-shadow: 0 0 0 2px rgba(243, 156, 18, 0.1);
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            color: white;
+            background-color: var(--primary);
+            min-width: 100px;
+        }
+
+        button:hover { 
+            background-color: var(--primary-hover); 
+        }
+        button:disabled { 
+            background-color: #bdc3c7; 
+            cursor: not-allowed; 
+        }
+
+        /* 可视化区域：大尺寸适配 */
+        .visual-area {
+            min-height: 400px;       /* 大尺寸：可视化区域最小高度400px */
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: 15px;               /* 大尺寸：柱状图间距15px */
+            margin: 20px 0;
+            position: relative;
+            padding: 20px 0;
+            border-bottom: 2px solid #eee;
+        }
+
+        /* 柱状图样式（核心：数值显示在顶部内部） */
+        .bar {
+            width: var(--bar-width);
+            border-radius: 6px 6px 0 0;
+            display: flex;
+            justify-content: center; /* 数值水平居中 */
+            align-items: flex-start;  /* 数值靠顶部 */
+            padding-top: 8px;        /* 数值和柱状图顶部间距 */
+            font-weight: bold;
+            font-size: 18px;         /* 数值字体放大 */
+            color: #333;
+            position: relative;
+            transition: all 0.3s ease;
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+        }
+
+        /* 核心：数值显示在柱状图顶部内部 */
+        .bar .value {
+            position: static;
+            transform: none;
+            left: auto;
+            top: auto;
+            font-size: 18px;         
+            font-weight: 700;
+            z-index: 10;             /* 数值置顶，不被遮挡 */
+        }
+
+        .bar .index {
+            position: absolute;
+            bottom: -25px;           /* 索引仍在柱状图底部 */
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;         
+            color: #999;
+            font-weight: normal;
+        }
+
+        /* 选择排序状态样式（数值白色适配） */
+        .bar.active { 
+            box-shadow: 0 0 10px rgba(0,0,0,0.1); 
+            z-index: 2;
+        }
+        .bar.min { /* 当前最小值元素 */
+            background: rgba(243, 156, 18, 0.7); 
+            border-color: var(--primary); 
+            box-shadow: 0 0 8px rgba(243, 156, 18, 0.4); 
+            color: white; /* 橙色背景数值白色 */
+        }
+        .bar.comparing { /* 正在比较的元素 */
+            background: rgba(52, 152, 219, 0.7); 
+            border-color: var(--accent); 
+            box-shadow: 0 0 8px rgba(52, 152, 219, 0.3); 
+            color: white; /* 蓝色背景数值白色 */
+        }
+        .bar.swapping { /* 正在交换的元素 */
+            background: rgba(231, 76, 60, 0.7); 
+            border-color: var(--danger); 
+            animation: pulse 0.5s ease; 
+            color: white; /* 红色背景数值白色 */
+        }
+        .bar.sorted { /* 已排序元素（开头） */
+            background: var(--secondary); 
+            color: white; /* 绿色背景数值白色 */
+            border-color: var(--secondary); 
+        }
+
+        @keyframes pulse { 
+            0% { transform: scaleY(1.05); } 
+            50% { transform: scaleY(1.1); } 
+            100% { transform: scaleY(1.05); } 
+        }
+
+        .log-panel {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+            height: 100px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            color: #555;
+            border: 1px solid #eee;
+        }
+        .log-entry { 
+            margin-bottom: 4px; 
+            border-bottom: 1px dashed #eee; 
+            padding-bottom: 2px; 
+        }
+        .log-entry span { 
+            color: var(--primary); 
+            font-weight: bold; 
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 算法可视化实验室 - 选择排序</h1>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('selection')">选择排序 (Selection Sort)</button>
+        </div>
+
+        <div id="selection" class="tab-content active">
+            <div class="controls">
+                <input type="text" id="selectionArr" value="5, 3, 8, 4, 2, 7, 1, 6" placeholder="输入数组 (逗号分隔，如 9,2,7,4,8,1)">
+                <button onclick="selection.init()">重置</button>
+                <button id="btn-selection-step" onclick="selection.step()" disabled>单步</button>
+                <button id="btn-selection-auto" onclick="selection.auto()" disabled>自动</button>
+            </div>
+            <div class="visual-area" id="selection-visual"></div>
+            <div class="log-panel" id="selection-log"></div>
+        </div>
+    </div>
+
+    <script>
+        // 通用工具函数
+        const Utils = {
+            log: (id, msg) => {
+                const panel = document.getElementById(id);
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `> ${msg}`;
+                panel.appendChild(entry);
+                panel.scrollTop = panel.scrollHeight;
+            },
+            clearLog: (id) => document.getElementById(id).innerHTML = '',
+            parseArray: (str) => str.split(/[,，\s]+/).map(n => parseInt(n.trim())).filter(n => !isNaN(n))
+        };
+
+        // 标签切换逻辑
+        function switchTab(tabId) {
+            if (selection) selection.stop();
+
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            document.querySelector(`button[onclick="switchTab('${tabId}')"]`).classList.add('active');
+        }
+
+        // ==========================================
+        // 选择排序核心逻辑（数值显示在柱状图顶部适配）
+        // 核心思想：每轮找到未排序区间最小值，和未排序区间第一个元素交换，已排序区间从开头扩大
+        // ==========================================
+        const selection = {
+            data: [],        // 原始数组
+            currArr: [],     // 当前排序数组
+            i: 0,            // 外层循环：未排序区间起始索引
+            j: 0,            // 内层循环：当前比较索引
+            minIdx: 0,       // 当前未排序区间最小值索引
+            timer: null,     // 定时器
+            state: 'idle',   // 状态：idle/running/swapping/finished
+            sortedCount: 0,  // 已排序元素数（开头）
+
+            // 初始化
+            init: function() {
+                this.stop(); // 停止之前的自动播放
+                const raw = document.getElementById('selectionArr').value;
+                this.data = Utils.parseArray(raw);
+                
+                // 校验数组有效性
+                if (this.data.length < 2) {
+                    alert('请输入至少2个有效数字的数组！');
+                    return;
+                }
+
+                // 初始化状态
+                this.currArr = [...this.data];
+                this.i = 0;
+                this.j = this.i + 1; // 从未排序区间第二个元素开始比较
+                this.minIdx = this.i; // 初始最小值为未排序区间第一个元素
+                this.sortedCount = 0;
+                this.state = 'running';
+
+                // 重置日志和可视化
+                Utils.clearLog('selection-log');
+                Utils.log('selection-log', `开始选择排序，初始数组: <span>${this.currArr.join(', ')}</span>`);
+                Utils.log('selection-log', `第 1 轮：未排序区间 [${this.i}~${this.currArr.length-1}]，初始最小值 [${this.minIdx}]=${this.currArr[this.minIdx]}`);
+                this.render();
+
+                // 启用按钮
+                document.getElementById('btn-selection-step').disabled = false;
+                document.getElementById('btn-selection-auto').disabled = false;
+            },
+
+            // 渲染可视化（数值显示在柱状图顶部）
+            render: function() {
+                const container = document.getElementById('selection-visual');
+                container.innerHTML = '';
+                const barBaseHeight = 12; // 同步CSS的--bar-base-height
+                const barMinHeight = 30;  // 同步CSS的--bar-min-height
+
+                this.currArr.forEach((val, idx) => {
+                    // 计算柱状图高度
+                    const barHeight = Math.max(val * barBaseHeight, barMinHeight);
+                    
+                    // 创建柱状图元素
+                    const bar = document.createElement('div');
+                    bar.className = 'bar';
+                    bar.id = `s-bar-${idx}`;
+                    bar.style.height = `${barHeight}px`;
+                    
+                    // 数值显示在柱状图顶部内部
+                    bar.innerHTML = `
+                        <span class="value">${val}</span>
+                        <span class="index">${idx}</span>
+                    `;
+
+                    // 状态样式
+                    // 1. 已排序元素（开头sortedCount个）
+                    if (idx < this.sortedCount) {
+                        bar.classList.add('sorted');
+                    }
+                    // 2. 当前最小值元素
+                    else if (idx === this.minIdx && this.state === 'running') {
+                        bar.classList.add('min', 'active');
+                    }
+                    // 3. 正在比较的元素
+                    else if (idx === this.j && this.state === 'running') {
+                        bar.classList.add('comparing', 'active');
+                    }
+                    // 4. 正在交换的元素
+                    else if ((idx === this.i || idx === this.minIdx) && this.state === 'swapping') {
+                        bar.classList.add('swapping', 'active');
+                    }
+
+                    container.appendChild(bar);
+                });
+            },
+
+            // 单步排序
+            step: function() {
+                if (this.state !== 'running') return;
+
+                // 排序完成判断：所有元素都已排序
+                if (this.i >= this.currArr.length - 1) {
+                    this.state = 'finished';
+                    this.sortedCount = this.currArr.length; // 全部标记为已排序
+                    Utils.log('selection-log', `<span>排序完成！</span> 最终数组: ${this.currArr.join(', ')}`);
+                    this.render();
+                    this.stop();
+                    return;
+                }
+
+                // 内层循环：遍历未排序区间，找到最小值索引
+                if (this.j < this.currArr.length) {
+                    const currVal = this.currArr[this.j];
+                    const minVal = this.currArr[this.minIdx];
+                    
+                    // 记录比较日志
+                    Utils.log('selection-log', `比较 [${this.j}]=${currVal} 和 当前最小值 [${this.minIdx}]=${minVal}`);
+                    
+                    // 如果当前元素更小，更新最小值索引
+                    if (currVal < minVal) {
+                        this.minIdx = this.j;
+                        Utils.log('selection-log', `<span>更新最小值</span> → [${this.minIdx}]=${currVal}`);
+                    }
+                    
+                    // 移动到下一个比较位置
+                    this.j++;
+                    this.render();
+                } else {
+                    // 本轮比较完成，交换最小值和未排序区间第一个元素
+                    this.state = 'swapping';
+                    const minVal = this.currArr[this.minIdx];
+                    const firstVal = this.currArr[this.i];
+                    
+                    // 只有最小值不在起始位置时才交换
+                    if (this.minIdx !== this.i) {
+                        [this.currArr[this.i], this.currArr[this.minIdx]] = [this.currArr[this.minIdx], this.currArr[this.i]];
+                        Utils.log('selection-log', `<span>交换</span> [${this.i}]=${firstVal} 和 [${this.minIdx}]=${minVal} → 数组: ${this.currArr.join(', ')}`);
+                    } else {
+                        Utils.log('selection-log', `最小值 [${this.i}]=${minVal} 已在正确位置，无需交换`);
+                    }
+                    
+                    this.render(); // 渲染交换状态
+                    
+                    // 延迟恢复状态（保证动画可见）
+                    setTimeout(() => {
+                        this.state = 'running';
+                        // 已排序数+1
+                        this.sortedCount++;
+                        // 进入下一轮：更新未排序区间起始位置
+                        this.i++;
+                        this.j = this.i + 1;
+                        this.minIdx = this.i;
+                        // 日志记录下一轮信息
+                        if (this.i < this.currArr.length - 1) {
+                            Utils.log('selection-log', `第 ${this.i+1} 轮：未排序区间 [${this.i}~${this.currArr.length-1}]，初始最小值 [${this.minIdx}]=${this.currArr[this.minIdx]}`);
+                        }
+                        this.render();
+                    }, 500);
+                }
+            },
+
+            // 自动播放
+            auto: function() {
+                if (this.state !== 'running') return;
+                // 禁用手动按钮
+                document.getElementById('btn-selection-step').disabled = true;
+                document.getElementById('btn-selection-auto').disabled = true;
+                // 自动执行单步
+                this.timer = setInterval(() => this.step(), 1200);
+            },
+
+            // 停止播放
+            stop: function() {
+                if (this.timer) clearInterval(this.timer);
+                this.timer = null;
+                // 恢复按钮状态
+                const isRunning = this.state === 'running';
+                document.getElementById('btn-selection-step').disabled = !isRunning;
+                document.getElementById('btn-selection-auto').disabled = !isRunning;
+            }
+        };
+    </script>
+</body>
+</html>

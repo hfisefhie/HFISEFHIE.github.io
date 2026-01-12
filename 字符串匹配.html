@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算法可视化 - 字符串匹配 (BF)</title>
+    <style>
+        :root {
+            --bg-body: #fdfbf7;
+            --bg-card: #ffffff;
+            --primary: #f39c12;
+            --primary-hover: #e67e22;
+            --secondary: #16a085;
+            --danger: #e74c3c;
+            --text-main: #2c3e50;
+            --text-light: #7f8c8d;
+            --border: #ececec;
+            --shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        h1 {
+            margin: 20px 0 30px;
+            color: var(--primary);
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: var(--bg-card);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .tab-content { padding: 30px; }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+            align-items: center;
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+            font-size: 14px;
+            flex-grow: 1;
+        }
+
+        input:focus { border-color: var(--primary); }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            color: white;
+            background-color: var(--primary);
+            min-width: 100px;
+        }
+
+        button:hover { background-color: var(--primary-hover); }
+        button:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+        button.btn-reset { background-color: var(--danger); }
+
+        .visual-area {
+            min-height: 150px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 20px 0;
+            position: relative;
+            padding: 20px 0;
+            overflow-x: auto;
+        }
+
+        .box {
+            width: 40px;
+            height: 40px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 16px;
+            background: white;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .box span.index {
+            position: absolute;
+            bottom: -20px;
+            font-size: 10px;
+            color: #999;
+            font-weight: normal;
+        }
+
+        .box.active { border-color: var(--primary); box-shadow: 0 0 8px rgba(243, 156, 18, 0.4); transform: scale(1.05); z-index: 2;}
+        .box.success { background-color: var(--secondary); color: white; border-color: var(--secondary); }
+
+        .string-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            align-items: flex-start;
+            width: 100%;
+            overflow-x: auto;
+            padding-bottom: 20px;
+        }
+        .string-row {
+            display: flex;
+            gap: 5px;
+        }
+        .pattern-row-wrapper {
+            transition: margin-left 0.4s ease;
+        }
+
+        .log-panel {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+            height: 100px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            color: #555;
+            border: 1px solid #eee;
+        }
+        .log-entry { margin-bottom: 4px; border-bottom: 1px dashed #eee; padding-bottom: 2px; }
+        .log-entry span { color: var(--primary); font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>🔍 算法可视化实验室 - 字符串匹配 </h1>
+    <div class="container">
+        <div class="tab-content">
+            <div class="controls">
+                <input type="text" id="strMain" value="ABABCABCACBAB" placeholder="主串 Text">
+                <input type="text" id="strPattern" value="ABCAC" placeholder="模式串 Pattern" style="max-width: 150px;">
+                <button onclick="strMatch.init()">重置</button>
+                <button id="btn-string-step" onclick="strMatch.step()" disabled>单步</button>
+                <button id="btn-string-auto" onclick="strMatch.auto()" disabled>自动</button>
+            </div>
+            <div class="visual-area">
+                <div class="string-container" id="string-visual"></div>
+            </div>
+            <div class="log-panel" id="string-log"></div>
+        </div>
+    </div>
+
+    <script>
+        // 通用工具函数
+        const Utils = {
+            log: (id, msg) => {
+                const panel = document.getElementById(id);
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `> ${msg}`;
+                panel.appendChild(entry);
+                panel.scrollTop = panel.scrollHeight;
+            },
+            clearLog: (id) => document.getElementById(id).innerHTML = ''
+        };
+
+        // 字符串匹配核心逻辑
+        const strMatch = {
+            txt: '', pat: '', i: 0, j: 0, timer: null, state: 'idle',
+
+            init: function() {
+                this.stop();
+                this.txt = document.getElementById('strMain').value;
+                this.pat = document.getElementById('strPattern').value;
+                
+                if(!this.txt || !this.pat) return alert('请输入两个字符串');
+
+                this.i = 0;
+                this.j = 0;
+                this.state = 'running';
+
+                Utils.clearLog('string-log');
+                Utils.log('string-log', `开始匹配。Text长度:${this.txt.length}, Pattern长度:${this.pat.length}`);
+                
+                this.render();
+                document.getElementById('btn-string-step').disabled = false;
+                document.getElementById('btn-string-auto').disabled = false;
+            },
+
+            render: function() {
+                const container = document.getElementById('string-visual');
+                container.innerHTML = '';
+
+                // 主串行
+                const row1 = document.createElement('div');
+                row1.className = 'string-row';
+                for(let k=0; k<this.txt.length; k++) {
+                    let cls = 'box';
+                    if (this.state === 'running' && k === (this.i + this.j)) cls += ' active';
+                    if (this.state === 'found' && k >= this.i && k < this.i + this.pat.length) cls += ' success';
+                    
+                    row1.innerHTML += `<div class="${cls}">
+                        ${this.txt[k]}<span class="index">${k}</span>
+                    </div>`;
+                }
+                container.appendChild(row1);
+
+                // 模式串行（滑动）
+                const row2Wrapper = document.createElement('div');
+                row2Wrapper.className = 'pattern-row-wrapper';
+                row2Wrapper.style.marginLeft = (this.i * 45) + 'px'; 
+                
+                const row2 = document.createElement('div');
+                row2.className = 'string-row';
+                
+                for(let k=0; k<this.pat.length; k++) {
+                    let cls = 'box';
+                    if (this.state === 'running' && k === this.j) cls += ' p-orange';
+                    
+                    let style = "border-color:var(--primary);";
+                    if (k === this.j) style += "background-color:var(--primary);color:white;";
+                    
+                    row2.innerHTML += `<div class="${cls}" style="${style}">
+                        ${this.pat[k]}<span class="index" style="color:white;">${k}</span>
+                    </div>`;
+                }
+                row2Wrapper.appendChild(row2);
+                container.appendChild(row2Wrapper);
+            },
+
+            step: function() {
+                if (this.state !== 'running') return;
+
+                if (this.i > this.txt.length - this.pat.length) {
+                    this.state = 'not_found';
+                    Utils.log('string-log', `遍历结束，未找到匹配子串。`);
+                    this.stop();
+                    return;
+                }
+
+                Utils.log('string-log', `比对 T[${this.i + this.j}] (${this.txt[this.i+this.j]}) 与 P[${this.j}] (${this.pat[this.j]})`);
+                this.render();
+
+                if (this.txt[this.i + this.j] === this.pat[this.j]) {
+                    this.j++;
+                    if (this.j === this.pat.length) {
+                        this.state = 'found';
+                        Utils.log('string-log', `<span>匹配成功!</span> 起始位置: ${this.i}`);
+                        this.stop();
+                        this.render();
+                    }
+                } else {
+                    Utils.log('string-log', `不匹配 -> 模式串右移`);
+                    this.i++;
+                    this.j = 0;
+                    setTimeout(() => this.render(), 200);
+                }
+            },
+
+            auto: function() {
+                if(this.state !== 'running') return;
+                document.getElementById('btn-string-step').disabled = true;
+                document.getElementById('btn-string-auto').disabled = true;
+                this.timer = setInterval(() => this.step(), 1000);
+            },
+
+            stop: function() {
+                if(this.timer) clearInterval(this.timer);
+                document.getElementById('btn-string-step').disabled = this.state === 'running' ? false : true;
+                document.getElementById('btn-string-auto').disabled = this.state === 'running' ? false : true;
+            }
+        };
+
+        // 初始化
+        strMatch.init();
+    </script>
+</body>
+</html>

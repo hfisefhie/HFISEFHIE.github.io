@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算法可视化集合 - 快速排序（大尺寸柱状图版）</title>
+    <style>
+        :root {
+            --bg-body: #fdfbf7;      /* 暖白背景 */
+            --primary: #f39c12;      /* 阳光橙 - 辅助标记 */
+            --primary-hover: #e67e22;
+            --secondary: #16a085;    /* 青色 - 已排序 */
+            --accent: #3498db;       /* 蓝色 - 正在比较 */
+            --danger: #e74c3c;       /* 红色 - 交换 */
+            --pivot: #9b59b6;        /* 紫色 - 基准值（快速排序新增） */
+            --text-main: #2c3e50;
+            --text-light: #7f8c8d;
+            --border: #ececec;
+            --shadow: 0 4px 15px rgba(0,0,0,0.05);
+            --bar-width: 60px;       /* 大尺寸：柱状图宽度60px */
+            --bar-base-height: 12px; /* 大尺寸：数值1对应12px高度 */
+            --bar-min-height: 30px;  /* 大尺寸：最小高度30px */
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        h1 {
+            margin: 20px 0 30px;
+            color: var(--primary);
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;       /* 大尺寸：容器最大宽度1100px */
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .tabs {
+            display: flex;
+            background: #fff8e1;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: transparent;
+            font-size: 16px;
+            cursor: pointer;
+            color: var(--text-light);
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .tab-btn:hover { 
+            background: rgba(243, 156, 18, 0.1); 
+            color: var(--primary); 
+        }
+        
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom: 3px solid var(--primary);
+            background: white;
+        }
+
+        .tab-content { 
+            display: none; 
+            padding: 30px; 
+        }
+        .tab-content.active { 
+            display: block; 
+            animation: fadeIn 0.4s ease; 
+        }
+
+        @keyframes fadeIn { 
+            from { opacity: 0; transform: translateY(5px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+            align-items: center;
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+            font-size: 14px;
+            flex-grow: 1;
+        }
+
+        input:focus { 
+            border-color: var(--primary); 
+            box-shadow: 0 0 0 2px rgba(243, 156, 18, 0.1);
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            color: white;
+            background-color: var(--primary);
+            min-width: 100px;
+        }
+
+        button:hover { 
+            background-color: var(--primary-hover); 
+        }
+        button:disabled { 
+            background-color: #bdc3c7; 
+            cursor: not-allowed; 
+        }
+
+        /* 可视化区域：大尺寸适配 */
+        .visual-area {
+            min-height: 400px;       /* 大尺寸：可视化区域最小高度400px */
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: 15px;               /* 大尺寸：柱状图间距15px */
+            margin: 20px 0;
+            position: relative;
+            padding: 20px 0;
+            border-bottom: 2px solid #eee;
+        }
+
+        /* 柱状图样式（核心：数值显示在顶部内部） */
+        .bar {
+            width: var(--bar-width);
+            border-radius: 6px 6px 0 0;
+            display: flex;
+            justify-content: center; /* 数值水平居中 */
+            align-items: flex-start;  /* 数值靠顶部 */
+            padding-top: 8px;        /* 数值和柱状图顶部间距 */
+            font-weight: bold;
+            font-size: 18px;         /* 数值字体放大 */
+            color: #333;
+            position: relative;
+            transition: all 0.3s ease;
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+        }
+
+        /* 核心：数值显示在柱状图顶部内部 */
+        .bar .value {
+            position: static;
+            transform: none;
+            left: auto;
+            top: auto;
+            font-size: 18px;         
+            font-weight: 700;
+            z-index: 10;             /* 数值置顶，不被遮挡 */
+        }
+
+        .bar .index {
+            position: absolute;
+            bottom: -25px;           /* 索引仍在柱状图底部 */
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;         
+            color: #999;
+            font-weight: normal;
+        }
+
+        /* 快速排序状态样式（数值白色适配） */
+        .bar.active { 
+            box-shadow: 0 0 10px rgba(0,0,0,0.1); 
+            z-index: 2;
+        }
+        .bar.pivot { /* 基准值（快速排序核心） */
+            background: rgba(155, 89, 182, 0.7); 
+            border-color: var(--pivot); 
+            box-shadow: 0 0 8px rgba(155, 89, 182, 0.4); 
+            color: white; /* 紫色背景数值白色 */
+        }
+        .bar.comparing { /* 正在比较的元素 */
+            background: rgba(52, 152, 219, 0.7); 
+            border-color: var(--accent); 
+            box-shadow: 0 0 8px rgba(52, 152, 219, 0.3); 
+            color: white; /* 蓝色背景数值白色 */
+        }
+        .bar.swapping { /* 正在交换的元素 */
+            background: rgba(231, 76, 60, 0.7); 
+            border-color: var(--danger); 
+            animation: pulse 0.5s ease; 
+            color: white; /* 红色背景数值白色 */
+        }
+        .bar.sorted { /* 已排序元素 */
+            background: var(--secondary); 
+            color: white; /* 绿色背景数值白色 */
+            border-color: var(--secondary); 
+        }
+
+        @keyframes pulse { 
+            0% { transform: scaleY(1.05); } 
+            50% { transform: scaleY(1.1); } 
+            100% { transform: scaleY(1.05); } 
+        }
+
+        .log-panel {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+            height: 100px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            color: #555;
+            border: 1px solid #eee;
+        }
+        .log-entry { 
+            margin-bottom: 4px; 
+            border-bottom: 1px dashed #eee; 
+            padding-bottom: 2px; 
+        }
+        .log-entry span { 
+            color: var(--primary); 
+            font-weight: bold; 
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 算法可视化实验室 - 快速排序</h1>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('quick')">快速排序 (Quick Sort)</button>
+        </div>
+
+        <div id="quick" class="tab-content active">
+            <div class="controls">
+                <input type="text" id="quickArr" value="5, 3, 8, 4, 2, 7, 1, 6" placeholder="输入数组 (逗号分隔，如 9,2,7,4,8,1)">
+                <button onclick="quickSort.init()">重置</button>
+                <button id="btn-quick-step" onclick="quickSort.step()" disabled>单步</button>
+                <button id="btn-quick-auto" onclick="quickSort.auto()" disabled>自动</button>
+            </div>
+            <div class="visual-area" id="quick-visual"></div>
+            <div class="log-panel" id="quick-log"></div>
+        </div>
+    </div>
+
+    <script>
+        // 通用工具函数
+        const Utils = {
+            log: (id, msg) => {
+                const panel = document.getElementById(id);
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `> ${msg}`;
+                panel.appendChild(entry);
+                panel.scrollTop = panel.scrollHeight;
+            },
+            clearLog: (id) => document.getElementById(id).innerHTML = '',
+            parseArray: (str) => str.split(/[,，\s]+/).map(n => parseInt(n.trim())).filter(n => !isNaN(n))
+        };
+
+        // 标签切换逻辑
+        function switchTab(tabId) {
+            if (quickSort) quickSort.stop();
+
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            document.querySelector(`button[onclick="switchTab('${tabId}')"]`).classList.add('active');
+        }
+
+        // ==========================================
+        // 快速排序核心逻辑（非递归分步实现，适配可视化）
+        // 核心思想：分治 + 分区，选基准值，将元素分为小于/大于基准两部分，递归处理子数组
+        // ==========================================
+        const quickSort = {
+            data: [],        // 原始数组
+            currArr: [],     // 当前排序数组
+            stack: [],       // 模拟递归的栈，存储待处理区间 [low, high]
+            low: 0,          // 当前处理区间的左边界
+            high: 0,         // 当前处理区间的右边界
+            pivotIdx: 0,     // 基准值索引
+            i: 0,            // 分区遍历指针
+            j: 0,            // 分区交换指针
+            state: 'idle',   // 状态：idle/select-pivot/partition/compare/swap/partition-end/finished
+            timer: null,     // 定时器
+            sortedIntervals: [], // 已排序的区间
+
+            // 初始化
+            init: function() {
+                this.stop(); // 停止之前的自动播放
+                const raw = document.getElementById('quickArr').value;
+                this.data = Utils.parseArray(raw);
+                
+                // 校验数组有效性
+                if (this.data.length < 2) {
+                    alert('请输入至少2个有效数字的数组！');
+                    return;
+                }
+
+                // 初始化状态
+                this.currArr = [...this.data];
+                this.stack = [[0, this.currArr.length - 1]]; // 初始处理整个数组
+                this.low = 0;
+                this.high = this.currArr.length - 1;
+                this.pivotIdx = this.high; // 选区间最后一个元素作为基准值
+                this.i = this.low - 1;     // 分区交换指针初始值
+                this.j = this.low;         // 分区遍历指针初始值
+                this.state = 'select-pivot';
+                this.sortedIntervals = [];
+
+                // 重置日志和可视化
+                Utils.clearLog('quick-log');
+                Utils.log('quick-log', `开始快速排序，初始数组: <span>${this.currArr.join(', ')}</span>`);
+                this.render();
+
+                // 启用按钮
+                document.getElementById('btn-quick-step').disabled = false;
+                document.getElementById('btn-quick-auto').disabled = false;
+            },
+
+            // 渲染可视化（数值显示在柱状图顶部）
+            render: function() {
+                const container = document.getElementById('quick-visual');
+                container.innerHTML = '';
+                const barBaseHeight = 12; // 同步CSS的--bar-base-height
+                const barMinHeight = 30;  // 同步CSS的--bar-min-height
+
+                this.currArr.forEach((val, idx) => {
+                    // 计算柱状图高度
+                    const barHeight = Math.max(val * barBaseHeight, barMinHeight);
+                    
+                    // 创建柱状图元素
+                    const bar = document.createElement('div');
+                    bar.className = 'bar';
+                    bar.id = `q-bar-${idx}`;
+                    bar.style.height = `${barHeight}px`;
+                    
+                    // 数值显示在柱状图顶部内部
+                    bar.innerHTML = `
+                        <span class="value">${val}</span>
+                        <span class="index">${idx}</span>
+                    `;
+
+                    // 标记已排序区间
+                    const isSorted = this.sortedIntervals.some(interval => idx >= interval[0] && idx <= interval[1]);
+                    if (isSorted) {
+                        bar.classList.add('sorted');
+                    }
+                    // 标记基准值
+                    else if (idx === this.pivotIdx && this.state !== 'partition-end') {
+                        bar.classList.add('pivot', 'active');
+                    }
+                    // 标记正在比较的元素
+                    else if (idx === this.j && this.state === 'compare') {
+                        bar.classList.add('comparing', 'active');
+                    }
+                    // 标记正在交换的元素
+                    else if ((idx === this.i + 1 || idx === this.pivotIdx) && this.state === 'swap') {
+                        bar.classList.add('swapping', 'active');
+                    }
+
+                    container.appendChild(bar);
+                });
+            },
+
+            // 分区操作（单步执行）
+            partitionStep: function() {
+                // 遍历完当前区间，交换基准值到正确位置
+                if (this.j > this.high - 1) {
+                    this.state = 'swap';
+                    // 交换i+1和基准值
+                    [this.currArr[this.i + 1], this.currArr[this.pivotIdx]] = [this.currArr[this.pivotIdx], this.currArr[this.i + 1]];
+                    const newPivotIdx = this.i + 1;
+                    Utils.log('quick-log', `<span>分区完成</span>：交换基准值 [${this.pivotIdx}]=${this.currArr[newPivotIdx]} 和 [${newPivotIdx}]=${this.currArr[this.pivotIdx]}，基准值最终位置: ${newPivotIdx}`);
+                    
+                    this.render();
+                    // 延迟更新状态
+                    setTimeout(() => {
+                        this.state = 'partition-end';
+                        // 记录已排序的基准值位置
+                        this.sortedIntervals.push([newPivotIdx, newPivotIdx]);
+                        // 压入左右子区间到栈中（如果区间有效）
+                        if (newPivotIdx - 1 > this.low) {
+                            this.stack.push([this.low, newPivotIdx - 1]);
+                            Utils.log('quick-log', `待处理左子区间: [${this.low}~${newPivotIdx - 1}]`);
+                        }
+                        if (newPivotIdx + 1 < this.high) {
+                            this.stack.push([newPivotIdx + 1, this.high]);
+                            Utils.log('quick-log', `待处理右子区间: [${newPivotIdx + 1}~${this.high}]`);
+                        }
+                        this.render();
+                    }, 500);
+                    return;
+                }
+
+                // 比较当前元素和基准值
+                this.state = 'compare';
+                const currVal = this.currArr[this.j];
+                const pivotVal = this.currArr[this.pivotIdx];
+                Utils.log('quick-log', `比较 [${this.j}]=${currVal} 和 基准值 [${this.pivotIdx}]=${pivotVal}`);
+                this.render();
+
+                // 延迟处理比较结果
+                setTimeout(() => {
+                    // 当前元素小于等于基准值，交换i+1和j
+                    if (currVal <= pivotVal) {
+                        this.i++;
+                        if (this.i !== this.j) {
+                            this.state = 'swap';
+                            [this.currArr[this.i], this.currArr[this.j]] = [this.currArr[this.j], this.currArr[this.i]];
+                            Utils.log('quick-log', `<span>交换</span> [${this.i}]=${this.currArr[this.j]} 和 [${this.j}]=${this.currArr[this.i]} → 数组: ${this.currArr.join(', ')}`);
+                            this.render();
+                            // 延迟恢复比较状态
+                            setTimeout(() => {
+                                this.state = 'compare';
+                                this.j++;
+                                this.partitionStep();
+                            }, 500);
+                        } else {
+                            this.j++;
+                            this.partitionStep();
+                        }
+                    } else {
+                        // 不交换，直接移动j
+                        this.j++;
+                        this.partitionStep();
+                    }
+                }, 500);
+            },
+
+            // 单步排序
+            step: function() {
+                if (this.state === 'finished') return;
+
+                // 选择基准值
+                if (this.state === 'select-pivot') {
+                    if (this.stack.length === 0) {
+                        // 所有区间处理完成
+                        this.state = 'finished';
+                        this.sortedIntervals = [[0, this.currArr.length - 1]];
+                        Utils.log('quick-log', `<span>排序完成！</span> 最终数组: ${this.currArr.join(', ')}`);
+                        this.render();
+                        this.stop();
+                        return;
+                    }
+
+                    // 弹出栈顶区间
+                    [this.low, this.high] = this.stack.pop();
+                    this.pivotIdx = this.high; // 选区间最后一个元素为基准
+                    this.i = this.low - 1;
+                    this.j = this.low;
+                    Utils.log('quick-log', `<span>处理区间</span> [${this.low}~${this.high}]，选择基准值 [${this.pivotIdx}]=${this.currArr[this.pivotIdx]}`);
+                    this.state = 'compare';
+                    this.render();
+                    this.partitionStep();
+                } else if (this.state === 'partition-end') {
+                    // 分区完成，选择下一个基准值
+                    this.state = 'select-pivot';
+                    this.step();
+                }
+            },
+
+            // 自动播放
+            auto: function() {
+                if (this.state === 'finished') return;
+                // 禁用手动按钮
+                document.getElementById('btn-quick-step').disabled = true;
+                document.getElementById('btn-quick-auto').disabled = true;
+                // 自动执行单步（间隔1.5秒，适配分区逻辑）
+                this.timer = setInterval(() => this.step(), 1500);
+            },
+
+            // 停止播放
+            stop: function() {
+                if (this.timer) clearInterval(this.timer);
+                this.timer = null;
+                const isRunning = this.state !== 'finished' && this.state !== 'idle';
+                document.getElementById('btn-quick-step').disabled = !isRunning;
+                document.getElementById('btn-quick-auto').disabled = !isRunning;
+            }
+        };
+    </script>
+</body>
+</html>

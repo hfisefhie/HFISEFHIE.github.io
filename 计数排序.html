@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>计数排序可视化（超清晰版）</title>
+    <style>
+        :root {
+            /* 核心配色：语义化区分 */
+            --bg-body: #f8f9fa;
+            --primary: #f97316;      /* 当前操作/核心步骤 */
+            --primary-hover: #ea580c;
+            --secondary: #10b981;    /* 已完成/结果 */
+            --accent: #3b82f6;       /* 计数数组 */
+            --prefix-color: #8b5cf6; /* 前缀和数组 */
+            --original-color: #6b7280; /* 原始数组 */
+            --processed: #94a3b8;    /* 已处理元素 */
+            --text-main: #1f2937;
+            --text-light: #64748b;
+            --transition: all 0.2s ease;
+
+            /* 布局参数 */
+            --block-size: 50px;
+            --block-label-size: 14px;
+            --gap: 12px;
+            --container-max-height: 450px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            color: var(--primary);
+            font-size: 22px;
+            font-weight: 500;
+            margin-bottom: 15px;
+            letter-spacing: 0.5px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+            padding: 20px;
+            overflow-x: auto;
+        }
+
+        /* 阶段提示：核心新增 */
+        .phase-tip {
+            padding: 10px;
+            background: linear-gradient(135deg, rgba(249, 115, 22, 0.1), rgba(249, 115, 22, 0.05));
+            border-left: 3px solid var(--primary);
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: var(--text-main);
+        }
+
+        .phase-tip strong {
+            color: var(--primary);
+        }
+
+        /* 控制栏样式 */
+        .controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+            padding: 12px;
+            background: #fafafa;
+            border-radius: 6px;
+        }
+
+        #countArr {
+            flex-grow: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            outline: none;
+            font-size: 14px;
+            min-width: 200px;
+        }
+
+        #countArr:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.1);
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            background-color: var(--primary);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            min-width: 80px;
+            font-size: 14px;
+        }
+
+        .btn:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        /* 排序可视化区域 */
+        .sort-container {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            min-height: 300px;
+            max-height: var(--container-max-height);
+            padding: 15px 0;
+        }
+
+        /* 数组展示行 */
+        .array-row {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .array-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .array-title .tip-tag {
+            font-size: 12px;
+            padding: 2px 6px;
+            background: rgba(59, 130, 246, 0.1);
+            color: var(--accent);
+            border-radius: 3px;
+        }
+
+        .array-blocks {
+            display: flex;
+            gap: var(--gap);
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        /* 元素块容器：新增索引标签 */
+        .block-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .block-index {
+            font-size: var(--block-label-size);
+            color: var(--text-light);
+            font-weight: 500;
+        }
+
+        /* 元素块样式 */
+        .array-block {
+            width: var(--block-size);
+            height: var(--block-size);
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+            font-weight: 700;
+            color: white;
+            border: none;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: var(--transition);
+        }
+
+        /* 不同数组的块样式 */
+        .original-block {
+            background: linear-gradient(135deg, var(--original-color), #4b5563);
+        }
+
+        .count-block {
+            background: linear-gradient(135deg, var(--accent), #2563eb);
+        }
+
+        .prefix-block {
+            background: linear-gradient(135deg, var(--prefix-color), #7c3aed);
+        }
+
+        .result-block {
+            background: linear-gradient(135deg, var(--secondary), #059669);
+        }
+
+        /* 状态样式：语义化区分 */
+        .current-step {
+            background: linear-gradient(135deg, var(--primary), #ea580c);
+            transform: scale(1.08);
+            box-shadow: 0 0 10px rgba(249, 115, 22, 0.3);
+            z-index: 2;
+        }
+
+        .processed {
+            background: linear-gradient(135deg, var(--processed), #64748b);
+            opacity: 0.8;
+        }
+
+        .empty-block {
+            background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
+            color: var(--text-light);
+        }
+
+        /* 日志面板 */
+        .log-panel {
+            margin-top: 15px;
+            padding: 8px;
+            height: 120px; /* 增大日志区域，显示更多信息 */
+            background: #f8f9fa;
+            border-radius: 4px;
+            border: 1px solid #eee;
+            overflow-y: auto;
+            font-family: Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .log-entry {
+            margin-bottom: 3px;
+            padding-bottom: 2px;
+            border-bottom: 1px dashed #eee;
+        }
+
+        .log-entry .explain {
+            color: var(--text-light);
+            font-size: 11px;
+            margin-left: 10px;
+        }
+
+        .log-entry span {
+            color: var(--primary);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 算法可视化实验室 - 计数排序</h1>
+    <div class="container">
+        <!-- 核心新增：阶段提示 -->
+        <div class="phase-tip" id="phaseTip">
+            <strong>初始阶段</strong>：计数排序适用于非负整数且数值范围较小的数组，核心分3步：统计频次 → 计算前缀和 → 反向填充
+        </div>
+
+        <!-- 控制区域 -->
+        <div class="controls">
+            <input type="text" id="countArr" value="5,3,8,4,2,7,1,6,3,5" placeholder="输入非负整数数组（逗号分隔，如 2,2,1,0）">
+            <button class="btn" id="resetBtn">重置</button>
+            <button class="btn" id="stepBtn" disabled>单步</button>
+            <button class="btn" id="autoBtn" disabled>自动</button>
+        </div>
+
+        <!-- 排序可视化区域 -->
+        <div class="sort-container">
+            <!-- 原始数组 -->
+            <div class="array-row">
+                <div class="array-title">
+                    原始数组 
+                    <span class="tip-tag">待排序：[数值]</span>
+                </div>
+                <div class="array-blocks" id="originalArray"></div>
+            </div>
+
+            <!-- 计数数组 -->
+            <div class="array-row">
+                <div class="array-title">
+                    计数数组 
+                    <span class="tip-tag">索引=数值，值=出现次数</span>
+                </div>
+                <div class="array-blocks" id="countArray"></div>
+            </div>
+
+            <!-- 前缀和数组 -->
+            <div class="array-row">
+                <div class="array-title">
+                    前缀和数组 
+                    <span class="tip-tag">值=≤对应索引的元素总数</span>
+                </div>
+                <div class="array-blocks" id="prefixArray"></div>
+            </div>
+
+            <!-- 结果数组 -->
+            <div class="array-row">
+                <div class="array-title">
+                    结果数组 
+                    <span class="tip-tag">反向填充，保证稳定性</span>
+                </div>
+                <div class="array-blocks" id="resultArray"></div>
+            </div>
+        </div>
+
+        <!-- 日志面板 -->
+        <div class="log-panel" id="logPanel"></div>
+    </div>
+
+    <script>
+        // 工具函数封装：增强可视化能力
+        const utils = {
+            /**
+             * 更新阶段提示
+             * @param {string} phase 阶段名称
+             * @param {string} desc 阶段描述
+             */
+            updatePhaseTip: function(phase, desc) {
+                const tipEl = document.getElementById('phaseTip');
+                tipEl.innerHTML = `<strong>${phase}</strong>：${desc}`;
+            },
+
+            /**
+             * 输出日志（带解释）
+             * @param {string} msg 核心日志
+             * @param {string} explain 详细解释（可选）
+             */
+            log: function(msg, explain = '') {
+                const panel = document.getElementById('logPanel');
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `> ${msg}${explain ? `<span class="explain">// ${explain}</span>` : ''}`;
+                panel.appendChild(entry);
+                panel.scrollTop = panel.scrollHeight;
+            },
+
+            /**
+             * 清空日志
+             */
+            clearLog: function() {
+                document.getElementById('logPanel').innerHTML = '';
+            },
+
+            /**
+             * 创建带索引的数组块容器
+             * @param {number|string} value 块值
+             * @param {string} className 额外样式类
+             * @param {number} index 索引
+             * @param {boolean} isCurrent 是否当前步骤
+             * @param {boolean} isProcessed 是否已处理
+             * @returns {HTMLElement} 容器元素
+             */
+            createBlockWrapper: function(value, className, index, isCurrent = false, isProcessed = false) {
+                // 容器
+                const wrapper = document.createElement('div');
+                wrapper.className = 'block-wrapper';
+                
+                // 索引标签
+                const indexEl = document.createElement('div');
+                indexEl.className = 'block-index';
+                indexEl.textContent = `[${index}]`;
+                wrapper.appendChild(indexEl);
+                
+                // 数值块
+                const block = document.createElement('div');
+                block.className = `array-block ${className} 
+                    ${isCurrent ? 'current-step' : ''} 
+                    ${isProcessed ? 'processed' : ''}
+                    ${value === '' ? 'empty-block' : ''}`;
+                block.textContent = value === '' ? '-' : value;
+                block.dataset.value = value;
+                wrapper.appendChild(block);
+                
+                return wrapper;
+            },
+
+            /**
+             * 渲染带索引的数组
+             * @param {string} containerId 容器ID
+             * @param {Array} arr 数组
+             * @param {string} blockClass 块样式类
+             * @param {number} currentIdx 当前步骤索引（可选）
+             * @param {Array} processedIdx 已处理索引列表（可选）
+             */
+            renderArray: function(containerId, arr, blockClass, currentIdx = -1, processedIdx = []) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                
+                arr.forEach((value, idx) => {
+                    const isCurrent = idx === currentIdx && currentIdx !== -1;
+                    const isProcessed = processedIdx.includes(idx);
+                    const wrapper = this.createBlockWrapper(value, blockClass, idx, isCurrent, isProcessed);
+                    container.appendChild(wrapper);
+                });
+            },
+
+            /**
+             * 高亮原始数组指定元素，并标记已处理元素
+             * @param {number} currentIdx 当前处理索引
+             * @param {Array} processedIdx 已处理索引列表
+             */
+            highlightOriginal: function(currentIdx, processedIdx = []) {
+                const container = document.getElementById('originalArray');
+                container.innerHTML = '';
+                
+                countSort.rawArr.forEach((value, idx) => {
+                    const isCurrent = idx === currentIdx && currentIdx !== -1;
+                    const isProcessed = processedIdx.includes(idx);
+                    const wrapper = this.createBlockWrapper(value, 'original-block', idx, isCurrent, isProcessed);
+                    container.appendChild(wrapper);
+                });
+            }
+        };
+
+        // 计数排序核心逻辑（超清晰版）
+        const countSort = {
+            rawArr: [],        // 原始数组
+            countArr: [],      // 计数数组
+            prefixArr: [],     // 前缀和数组
+            resultArr: [],     // 结果数组
+            maxValue: 0,       // 数组最大值
+            step: 0,           // 当前步骤：0-初始化，1-统计频次，2-计算前缀和，3-反向填充，4-完成
+            currentIdx: 0,     // 当前处理索引
+            processedIdx: [],  // 已处理索引列表
+            isRunning: false,  // 是否自动运行
+            timer: null,       // 定时器
+
+            /**
+             * 初始化
+             */
+            init: function() {
+                // 解析输入数组
+                const input = document.getElementById('countArr').value.trim();
+                if (!input) {
+                    alert('请输入非空数组！');
+                    return;
+                }
+
+                // 解析并过滤有效非负整数
+                this.rawArr = input.split(/[,，\s]+/).map(item => {
+                    const num = Number(item.trim());
+                    return isNaN(num) ? -1 : num;
+                }).filter(n => n >= 0);
+
+                // 验证数组有效性
+                if (this.rawArr.length < 2) {
+                    alert(`有效非负整数个数为 ${this.rawArr.length}，请输入至少2个非负整数！`);
+                    return;
+                }
+
+                // 获取最大值，确定计数数组长度
+                this.maxValue = Math.max(...this.rawArr);
+                // 初始化计数数组（长度为maxValue+1，初始值0）
+                this.countArr = new Array(this.maxValue + 1).fill(0);
+                // 初始化前缀和数组
+                this.prefixArr = new Array(this.maxValue + 1).fill(0);
+                // 初始化结果数组（占位符用空字符串）
+                this.resultArr = new Array(this.rawArr.length).fill('');
+
+                // 重置状态
+                clearInterval(this.timer);
+                this.isRunning = false;
+                this.step = 0;
+                this.currentIdx = 0;
+                this.processedIdx = [];
+
+                // 重置UI
+                utils.clearLog();
+                this.renderAllArrays();
+                utils.updatePhaseTip('初始阶段', '计数排序适用于非负整数且数值范围较小的数组，核心分3步：统计频次 → 计算前缀和 → 反向填充');
+                utils.log(`初始化成功：原始数组 = [${this.rawArr.join(', ')}]`, '计数排序仅支持非负整数');
+                utils.log(`数组最大值 = ${this.maxValue} → 计数数组长度 = ${this.maxValue + 1}`, '计数数组索引对应原始数组的数值');
+
+                // 启用按钮
+                document.getElementById('stepBtn').disabled = false;
+                document.getElementById('autoBtn').disabled = false;
+                document.getElementById('autoBtn').textContent = '自动';
+            },
+
+            /**
+             * 渲染所有数组（带索引）
+             */
+            renderAllArrays: function() {
+                // 渲染原始数组（带已处理标记）
+                utils.renderArray('originalArray', this.rawArr, 'original-block', 
+                    (this.step === 1 || this.step === 3) ? this.currentIdx : -1, this.processedIdx);
+                
+                // 渲染计数数组（标记当前/已处理）
+                utils.renderArray('countArray', this.countArr, 'count-block', 
+                    this.step === 1 ? this.rawArr[this.currentIdx] : (this.step === 2 ? this.currentIdx : -1),
+                    this.step === 1 ? [] : (this.step === 2 ? this.processedIdx : []));
+                
+                // 渲染前缀和数组（标记当前/已处理）
+                utils.renderArray('prefixArray', this.prefixArr, 'prefix-block', 
+                    this.step === 2 ? this.currentIdx : (this.step === 3 ? this.rawArr[this.currentIdx] : -1),
+                    this.step === 2 ? this.processedIdx : []);
+                
+                // 渲染结果数组（标记当前/已处理）
+                utils.renderArray('resultArray', this.resultArr, 'result-block', 
+                    this.step === 3 ? this.currentIdx : -1);
+            },
+
+            /**
+             * 步骤1：统计元素频次（最小操作粒度）
+             */
+            countFrequency: function() {
+                // 更新阶段提示
+                utils.updatePhaseTip('步骤1：统计频次', `正在处理原始数组第 ${this.currentIdx + 1} 个元素（共${this.rawArr.length}个）`);
+
+                // 遍历完原始数组，进入下一步
+                if (this.currentIdx >= this.rawArr.length) {
+                    utils.log('<span>【步骤1完成】频次统计结束</span>', '计数数组每个索引的值 = 对应数值在原始数组中出现的次数');
+                    utils.log(`计数数组 = [${this.countArr.join(', ')}]`);
+                    
+                    // 重置状态，进入步骤2
+                    this.step = 2;
+                    this.currentIdx = 0;
+                    this.processedIdx = [];
+                    this.renderAllArrays();
+                    
+                    utils.updatePhaseTip('步骤2：计算前缀和', '前缀和[i] = 原始数组中 ≤i 的元素总数，用于确定元素最终位置');
+                    utils.log('【步骤2开始】计算前缀和', 'prefixArr[i] = prefixArr[i-1] + countArr[i]');
+                    return;
+                }
+
+                // 获取当前处理的元素和值
+                const currValue = this.rawArr[this.currentIdx];
+                // 计数数组对应索引的值+1
+                const oldCount = this.countArr[currValue];
+                this.countArr[currValue] = oldCount + 1;
+                
+                // 输出详细日志
+                utils.log(`处理原始数组[${this.currentIdx}] = ${currValue}`, `计数数组[${currValue}] 从 ${oldCount} → ${oldCount + 1}（该数值出现次数+1）`);
+                
+                // 标记为已处理，移动到下一个元素
+                this.processedIdx.push(this.currentIdx);
+                this.currentIdx++;
+                this.renderAllArrays();
+            },
+
+            /**
+             * 步骤2：计算前缀和（最小操作粒度）
+             */
+            calculatePrefix: function() {
+                // 更新阶段提示
+                utils.updatePhaseTip('步骤2：计算前缀和', `正在计算前缀和数组第 ${this.currentIdx} 个索引（共${this.maxValue + 1}个）`);
+
+                // 遍历完前缀和数组，进入下一步
+                if (this.currentIdx > this.maxValue) {
+                    utils.log('<span>【步骤2完成】前缀和计算结束</span>', '前缀和数组的值 = 原始数组中 ≤对应索引的元素总数');
+                    utils.log(`前缀和数组 = [${this.prefixArr.join(', ')}]`);
+                    
+                    // 重置状态，进入步骤3
+                    this.step = 3;
+                    this.currentIdx = this.rawArr.length - 1;
+                    this.processedIdx = [];
+                    this.renderAllArrays();
+                    
+                    utils.updatePhaseTip('步骤3：反向填充', '从后往前遍历原始数组，保证相同元素的相对顺序（稳定性）');
+                    utils.log('【步骤3开始】反向填充结果数组', 'targetPos = prefixArr[value] - 1 → 填充后 prefixArr[value]--');
+                    return;
+                }
+
+                // 前缀和计算核心逻辑（带详细日志）
+                let oldPrefix = 0;
+                if (this.currentIdx === 0) {
+                    oldPrefix = 0;
+                    this.prefixArr[0] = this.countArr[0];
+                    utils.log(`计算前缀和[0] = ${this.prefixArr[0]}`, `prefixArr[0] = countArr[0] = ${this.countArr[0]}（第一个索引直接等于计数数组值）`);
+                } else {
+                    oldPrefix = this.prefixArr[this.currentIdx];
+                    this.prefixArr[this.currentIdx] = this.prefixArr[this.currentIdx - 1] + this.countArr[this.currentIdx];
+                    utils.log(`计算前缀和[${this.currentIdx}] = ${this.prefixArr[this.currentIdx]}`, 
+                        `prefixArr[${this.currentIdx-1}](${this.prefixArr[this.currentIdx-1]}) + countArr[${this.currentIdx}](${this.countArr[this.currentIdx]})`);
+                }
+                
+                // 标记为已处理，移动到下一个索引
+                this.processedIdx.push(this.currentIdx);
+                this.currentIdx++;
+                this.renderAllArrays();
+            },
+
+            /**
+             * 步骤3：反向填充结果数组（最小操作粒度）
+             */
+            fillResult: function() {
+                // 更新阶段提示
+                utils.updatePhaseTip('步骤3：反向填充', `正在处理原始数组[${this.currentIdx}]（从后往前遍历）`);
+
+                // 反向遍历完成，排序结束
+                if (this.currentIdx < 0) {
+                    utils.log('<span>【步骤3完成】反向填充结束</span>', '结果数组即为有序数组，计数排序完成！');
+                    utils.log(`最终有序数组 = [${this.resultArr.join(', ')}]`);
+                    utils.log('算法复杂度：时间 O(n + k) | 空间 O(n + k)', 'n=元素个数，k=数值范围；稳定排序，仅适用于非负整数');
+                    
+                    this.step = 4;
+                    this.renderAllArrays();
+                    utils.updatePhaseTip('排序完成', '计数排序适用于数值范围小的非负整数数组，优势是线性时间复杂度');
+                    return;
+                }
+
+                // 获取当前处理的元素值
+                const currValue = this.rawArr[this.currentIdx];
+                // 前缀和减1，得到该元素在结果数组中的最终位置
+                const oldPrefix = this.prefixArr[currValue];
+                const targetPos = oldPrefix - 1;
+                // 填充结果数组
+                this.resultArr[targetPos] = currValue;
+                // 前缀和减1，处理重复元素
+                this.prefixArr[currValue] = oldPrefix - 1;
+                
+                // 输出详细日志
+                utils.log(`处理原始数组[${this.currentIdx}] = ${currValue}`, 
+                    `prefixArr[${currValue}](${oldPrefix}) - 1 = ${targetPos} → 结果数组[${targetPos}] = ${currValue}，prefixArr[${currValue}] 更新为 ${oldPrefix - 1}`);
+                
+                // 标记为已处理，反向移动到前一个元素
+                this.processedIdx.push(this.currentIdx);
+                this.currentIdx--;
+                this.renderAllArrays();
+            },
+
+            /**
+             * 单步执行（最小操作粒度，每步只做一个动作）
+             */
+            stepExecute: function() {
+                if (this.step === 4) return;
+
+                switch(this.step) {
+                    case 0:
+                        this.step = 1;
+                        utils.updatePhaseTip('步骤1：统计频次', '遍历原始数组，统计每个数值出现的次数');
+                        utils.log('【步骤1开始】统计元素频次', 'countArr[数值] = 该数值在原始数组中出现的次数');
+                        this.countFrequency();
+                        break;
+                    case 1:
+                        this.countFrequency();
+                        break;
+                    case 2:
+                        this.calculatePrefix();
+                        break;
+                    case 3:
+                        this.fillResult();
+                        break;
+                }
+            },
+
+            /**
+             * 自动执行（适配不同步骤的理解难度）
+             */
+            autoExecute: function() {
+                if (this.isRunning) {
+                    clearInterval(this.timer);
+                    this.isRunning = false;
+                    document.getElementById('autoBtn').textContent = '自动';
+                    return;
+                }
+
+                this.isRunning = true;
+                document.getElementById('autoBtn').textContent = '暂停';
+                
+                // 根据不同步骤设置不同间隔，确保能看清每一步
+                const getInterval = () => {
+                    switch(this.step) {
+                        case 1: return 1000;  // 统计频次：1秒/步，理解基础概念
+                        case 2: return 1500;  // 计算前缀和：1.5秒/步，核心难点，慢一点
+                        case 3: return 1200;  // 反向填充：1.2秒/步，理解稳定性
+                        default: return 1000;
+                    }
+                };
+
+                // 执行第一步
+                this.stepExecute();
+                
+                // 启动定时器
+                this.timer = setInterval(() => {
+                    this.stepExecute();
+                    if (this.step === 4) {
+                        clearInterval(this.timer);
+                        this.isRunning = false;
+                        document.getElementById('autoBtn').textContent = '自动';
+                    }
+                }, getInterval());
+            }
+        };
+
+        // 页面加载完成后绑定事件
+        window.addEventListener('load', function() {
+            // 绑定按钮事件
+            document.getElementById('resetBtn').addEventListener('click', () => countSort.init());
+            document.getElementById('stepBtn').addEventListener('click', () => countSort.stepExecute());
+            document.getElementById('autoBtn').addEventListener('click', () => countSort.autoExecute());
+            
+            // 首次初始化
+            countSort.init();
+        });
+    </script>
+</body>
+</html>

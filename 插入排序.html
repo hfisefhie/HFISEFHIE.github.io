@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算法可视化集合 - 插入排序（大尺寸柱状图版）</title>
+    <style>
+        :root {
+            --bg-body: #fdfbf7;      /* 暖白背景 */
+            --primary: #f39c12;      /* 阳光橙 - 待插入元素 */
+            --primary-hover: #e67e22;
+            --secondary: #16a085;    /* 青色 - 已排序 */
+            --accent: #3498db;       /* 蓝色 - 正在比较 */
+            --danger: #e74c3c;       /* 红色 - 元素后移 */
+            --text-main: #2c3e50;
+            --text-light: #7f8c8d;
+            --border: #ececec;
+            --shadow: 0 4px 15px rgba(0,0,0,0.05);
+            --bar-width: 60px;       /* 大尺寸：柱状图宽度60px */
+            --bar-base-height: 12px; /* 大尺寸：数值1对应12px高度 */
+            --bar-min-height: 30px;  /* 大尺寸：最小高度30px */
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        h1 {
+            margin: 20px 0 30px;
+            color: var(--primary);
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;       /* 大尺寸：容器最大宽度1100px */
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        .tabs {
+            display: flex;
+            background: #fff8e1;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: transparent;
+            font-size: 16px;
+            cursor: pointer;
+            color: var(--text-light);
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .tab-btn:hover { 
+            background: rgba(243, 156, 18, 0.1); 
+            color: var(--primary); 
+        }
+        
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom: 3px solid var(--primary);
+            background: white;
+        }
+
+        .tab-content { 
+            display: none; 
+            padding: 30px; 
+        }
+        .tab-content.active { 
+            display: block; 
+            animation: fadeIn 0.4s ease; 
+        }
+
+        @keyframes fadeIn { 
+            from { opacity: 0; transform: translateY(5px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+            align-items: center;
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+            font-size: 14px;
+            flex-grow: 1;
+        }
+
+        input:focus { 
+            border-color: var(--primary); 
+            box-shadow: 0 0 0 2px rgba(243, 156, 18, 0.1);
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            color: white;
+            background-color: var(--primary);
+            min-width: 100px;
+        }
+
+        button:hover { 
+            background-color: var(--primary-hover); 
+        }
+        button:disabled { 
+            background-color: #bdc3c7; 
+            cursor: not-allowed; 
+        }
+
+        /* 可视化区域：大尺寸适配 */
+        .visual-area {
+            min-height: 400px;       /* 大尺寸：可视化区域最小高度400px */
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: 15px;               /* 大尺寸：柱状图间距15px */
+            margin: 20px 0;
+            position: relative;
+            padding: 20px 0;
+            border-bottom: 2px solid #eee;
+        }
+
+        /* 柱状图样式（大尺寸核心） */
+        .bar {
+            width: var(--bar-width);
+            border-radius: 6px 6px 0 0;
+            display: flex;
+            justify-content: center; /* 数值水平居中 */
+            align-items: flex-start;  /* 数值靠顶部 */
+            padding-top: 8px;        /* 数值和柱状图顶部的内边距 */
+            font-weight: bold;
+            font-size: 18px;         /* 增大数值字体，更醒目 */
+            color: #333;
+            position: relative;
+            transition: all 0.3s ease;
+            background: #f0f0f0;
+            border: 1px solid #ddd;
+        }
+
+        /* 核心修改：数值直接显示在柱状图顶部内部 */
+        .bar .value {
+            /* 移除绝对定位，改为内部元素 */
+            position: static;
+            transform: none;
+            left: auto;
+            top: auto;
+            font-size: 18px;         /* 和柱状图内字体一致 */
+            font-weight: 700;
+            z-index: 10;             /* 确保数值在最上层 */
+        }
+
+        .bar .index {
+            position: absolute;
+            bottom: -25px;           /* 索引仍在柱状图底部 */
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;         /* 大尺寸：索引标签字体12px */
+            color: #999;
+            font-weight: normal;
+        }
+
+        /* 插入排序状态样式 */
+        .bar.active { 
+            box-shadow: 0 0 10px rgba(0,0,0,0.1); 
+            z-index: 2;
+        }
+        .bar.to-insert { /* 待插入元素 */
+            background: rgba(243, 156, 18, 0.7); 
+            border-color: var(--primary); 
+            box-shadow: 0 0 8px rgba(243, 156, 18, 0.4); 
+            color: white; /* 橙色背景下数值白色，更清晰 */
+        }
+        .bar.comparing { /* 正在比较的元素 */
+            background: rgba(52, 152, 219, 0.7); 
+            border-color: var(--accent); 
+            box-shadow: 0 0 8px rgba(52, 152, 219, 0.3); 
+            color: white; /* 蓝色背景下数值白色 */
+        }
+        .bar.shifting { /* 元素后移 */
+            background: rgba(231, 76, 60, 0.7); 
+            border-color: var(--danger); 
+            animation: pulse 0.5s ease; 
+            color: white; /* 红色背景下数值白色 */
+        }
+        .bar.sorted { /* 已排序元素 */
+            background: var(--secondary); 
+            color: white; /* 绿色背景下数值白色 */
+            border-color: var(--secondary); 
+        }
+
+        @keyframes pulse { 
+            0% { transform: scaleY(1.05); } 
+            50% { transform: scaleY(1.1); } 
+            100% { transform: scaleY(1.05); } 
+        }
+
+        .log-panel {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+            height: 100px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            color: #555;
+            border: 1px solid #eee;
+        }
+        .log-entry { 
+            margin-bottom: 4px; 
+            border-bottom: 1px dashed #eee; 
+            padding-bottom: 2px; 
+        }
+        .log-entry span { 
+            color: var(--primary); 
+            font-weight: bold; 
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 算法可视化实验室 - 插入排序</h1>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('insertion')">插入排序 (Insertion Sort)</button>
+        </div>
+
+        <div id="insertion" class="tab-content active">
+            <div class="controls">
+                <input type="text" id="insertionArr" value="5, 3, 8, 4, 2, 7, 1, 6" placeholder="输入数组 (逗号分隔，如 9,2,7,4,8,1)">
+                <button onclick="insertion.init()">重置</button>
+                <button id="btn-insertion-step" onclick="insertion.step()" disabled>单步</button>
+                <button id="btn-insertion-auto" onclick="insertion.auto()" disabled>自动</button>
+            </div>
+            <div class="visual-area" id="insertion-visual"></div>
+            <div class="log-panel" id="insertion-log"></div>
+        </div>
+    </div>
+
+    <script>
+        // 通用工具函数
+        const Utils = {
+            log: (id, msg) => {
+                const panel = document.getElementById(id);
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `> ${msg}`;
+                panel.appendChild(entry);
+                panel.scrollTop = panel.scrollHeight;
+            },
+            clearLog: (id) => document.getElementById(id).innerHTML = '',
+            parseArray: (str) => str.split(/[,，\s]+/).map(n => parseInt(n.trim())).filter(n => !isNaN(n))
+        };
+
+        // 标签切换逻辑
+        function switchTab(tabId) {
+            if (insertion) insertion.stop();
+
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            document.querySelector(`button[onclick="switchTab('${tabId}')"]`).classList.add('active');
+        }
+
+        // ==========================================
+        // 插入排序核心逻辑（大尺寸柱状图适配）
+        // 核心思想：将数组分为已排序/未排序区间，逐个将未排序元素插入已排序区间的合适位置
+        // ==========================================
+        const insertion = {
+            data: [],        // 原始数组
+            currArr: [],     // 当前排序数组
+            i: 1,            // 外层循环：未排序区间起始索引（从1开始，第一个元素默认已排序）
+            j: 0,            // 内层循环：已排序区间的比较索引（从i-1往前找）
+            currentVal: 0,   // 当前待插入的元素值
+            timer: null,     // 定时器
+            state: 'idle',   // 状态：idle/running/shifting/inserted/finished
+            sortedCount: 1,  // 已排序元素数（初始为1）
+
+            // 初始化
+            init: function() {
+                this.stop(); // 停止之前的自动播放
+                const raw = document.getElementById('insertionArr').value;
+                this.data = Utils.parseArray(raw);
+                
+                // 校验数组有效性
+                if (this.data.length < 2) {
+                    alert('请输入至少2个有效数字的数组！');
+                    return;
+                }
+
+                // 初始化状态
+                this.currArr = [...this.data];
+                this.i = 1; // 未排序区间从第二个元素开始
+                this.j = this.i - 1; // 已排序区间最后一个元素索引
+                this.currentVal = this.currArr[this.i]; // 当前待插入元素
+                this.sortedCount = 1;
+                this.state = 'running';
+
+                // 重置日志和可视化
+                Utils.clearLog('insertion-log');
+                Utils.log('insertion-log', `开始插入排序，初始数组: <span>${this.currArr.join(', ')}</span>`);
+                Utils.log('insertion-log', `初始已排序区间: [${this.currArr[0]}]，待插入元素: ${this.currentVal}(索引${this.i})`);
+                this.render();
+
+                // 启用按钮
+                document.getElementById('btn-insertion-step').disabled = false;
+                document.getElementById('btn-insertion-auto').disabled = false;
+            },
+
+            // 渲染可视化（大尺寸柱状图）
+            render: function() {
+                const container = document.getElementById('insertion-visual');
+                container.innerHTML = '';
+                const barBaseHeight = 12; // 同步CSS的--bar-base-height
+                const barMinHeight = 30;  // 同步CSS的--bar-min-height
+
+                this.currArr.forEach((val, idx) => {
+                    // 计算柱状图高度（数值×基础高度，且不小于最小高度）
+                    const barHeight = Math.max(val * barBaseHeight, barMinHeight);
+                    
+                    // 创建柱状图元素
+                    const bar = document.createElement('div');
+                    bar.className = 'bar';
+                    bar.id = `i-bar-${idx}`;
+                    bar.style.height = `${barHeight}px`;
+                    
+                    // 核心修改：数值直接作为柱状图内部元素（仅保留value，结构更简洁）
+                    bar.innerHTML = `
+                        <span class="value">${val}</span>
+                        <span class="index">${idx}</span>
+                    `;
+
+                    // 状态样式（适配插入排序）
+                    // 1. 已排序元素（前sortedCount个）
+                    if (idx < this.sortedCount) {
+                        bar.classList.add('sorted');
+                    }
+                    // 2. 当前待插入元素
+                    else if (idx === this.i && this.state === 'running') {
+                        bar.classList.add('to-insert', 'active');
+                    }
+                    // 3. 正在比较的元素
+                    else if (idx === this.j && this.state === 'running') {
+                        bar.classList.add('comparing', 'active');
+                    }
+                    // 4. 正在后移的元素
+                    else if (idx === this.j + 1 && this.state === 'shifting') {
+                        bar.classList.add('shifting', 'active');
+                    }
+
+                    container.appendChild(bar);
+                });
+            },
+
+            // 单步排序（核心逻辑）
+            step: function() {
+                if (this.state !== 'running') return;
+
+                // 排序完成判断：所有元素都已排序
+                if (this.i >= this.currArr.length) {
+                    this.state = 'finished';
+                    this.sortedCount = this.currArr.length;
+                    Utils.log('insertion-log', `<span>排序完成！</span> 最终数组: ${this.currArr.join(', ')}`);
+                    this.render();
+                    this.stop();
+                    return;
+                }
+
+                // 内层循环：往前找插入位置（已排序元素 > 当前值则后移）
+                if (this.j >= 0 && this.currArr[this.j] > this.currentVal) {
+                    this.state = 'shifting';
+                    // 元素后移（把当前位置让给待插入元素）
+                    this.currArr[this.j + 1] = this.currArr[this.j];
+                    Utils.log('insertion-log', `<span>后移</span> [${this.j}]=${this.currArr[this.j]} → [${this.j+1}]，当前数组: ${this.currArr.join(', ')}`);
+                    this.render();
+                    
+                    // 延迟恢复状态（保证动画可见）
+                    setTimeout(() => {
+                        this.state = 'running';
+                        this.j--; // 继续往前比较
+                        this.render();
+                    }, 500);
+                } else {
+                    // 找到插入位置，插入当前值
+                    this.state = 'inserted';
+                    this.currArr[this.j + 1] = this.currentVal;
+                    Utils.log('insertion-log', `<span>插入</span> ${this.currentVal} 到位置 [${this.j+1}]，当前数组: ${this.currArr.join(', ')}`);
+                    this.render();
+                    
+                    // 延迟进入下一轮
+                    setTimeout(() => {
+                        this.state = 'running';
+                        // 更新已排序数
+                        this.sortedCount++;
+                        // 进入下一轮：处理下一个未排序元素
+                        this.i++;
+                        if (this.i < this.currArr.length) {
+                            this.j = this.i - 1;
+                            this.currentVal = this.currArr[this.i];
+                            Utils.log('insertion-log', `下一个待插入元素: ${this.currentVal}(索引${this.i})`);
+                        }
+                        this.render();
+                    }, 500);
+                }
+            },
+
+            // 自动播放
+            auto: function() {
+                if (this.state !== 'running') return;
+                // 禁用手动按钮
+                document.getElementById('btn-insertion-step').disabled = true;
+                document.getElementById('btn-insertion-auto').disabled = true;
+                // 自动执行单步（间隔1.5秒，适配插入排序的分步动画）
+                this.timer = setInterval(() => this.step(), 1500);
+            },
+
+            // 停止播放（恢复按钮状态）
+            stop: function() {
+                if (this.timer) clearInterval(this.timer);
+                this.timer = null;
+                const isRunning = this.state === 'running';
+                document.getElementById('btn-insertion-step').disabled = !isRunning;
+                document.getElementById('btn-insertion-auto').disabled = !isRunning;
+            }
+        };
+    </script>
+</body>
+</html>

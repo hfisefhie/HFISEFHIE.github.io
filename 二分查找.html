@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算法可视化 - 二分查找 (Binary Search)</title>
+    <style>
+        :root {
+            /* 阳光配色方案 */
+            --bg-body: #fdfbf7;      /* 暖白背景 */
+            --bg-card: #ffffff;
+            --primary: #f39c12;      /* 阳光橙 - 重点/指针 */
+            --primary-hover: #e67e22;
+            --secondary: #16a085;    /* 青色 - 成功/找到 */
+            --accent: #3498db;       /* 蓝色 - 正在处理 */
+            --danger: #e74c3c;       /* 红色 - 错误/重置 */
+            --text-main: #2c3e50;
+            --text-light: #7f8c8d;
+            --border: #ececec;
+            --shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        h1 {
+            margin: 20px 0 30px;
+            color: var(--primary);
+            font-weight: 300;
+            letter-spacing: 1px;
+        }
+
+        /* 布局容器 */
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: var(--bg-card);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        /* 内容区域 */
+        .tab-content { padding: 30px; }
+
+        /* 控制面板 */
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 25px;
+            align-items: center;
+            background: #fafafa;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+            font-size: 14px;
+            flex-grow: 1;
+        }
+
+        input:focus { border-color: var(--primary); }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.2s;
+            color: white;
+            background-color: var(--primary);
+            min-width: 100px;
+        }
+
+        button:hover { background-color: var(--primary-hover); }
+        button:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+        button.btn-reset { background-color: var(--danger); }
+
+        /* 可视化区域通用 */
+        .visual-area {
+            min-height: 150px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 20px 0;
+            position: relative;
+            padding: 20px 0;
+        }
+
+        /* 数组/字符串盒子样式 */
+        .box {
+            width: 45px;
+            height: 45px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 18px;
+            background: white;
+            position: relative;
+            transition: all 0.3s;
+        }
+
+        .box span.index {
+            position: absolute;
+            bottom: -20px;
+            font-size: 10px;
+            color: #999;
+            font-weight: normal;
+        }
+
+        /* 状态样式 */
+        .box.active { border-color: var(--primary); box-shadow: 0 0 8px rgba(243, 156, 18, 0.4); transform: scale(1.05); z-index: 2;}
+        .box.success { background-color: var(--secondary); color: white; border-color: var(--secondary); }
+        .box.fail { background-color: var(--danger); color: white; border-color: var(--danger); }
+        .box.dimmed { opacity: 0.2; }
+
+        /* 指针样式 */
+        .pointer {
+            position: absolute;
+            top: -30px;
+            font-size: 12px;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: white;
+            white-space: nowrap;
+            z-index: 10;
+            transition: left 0.3s ease, top 0.3s ease;
+        }
+        .p-blue { background: var(--accent); }
+        .p-orange { background: var(--primary); }
+        .p-green { background: var(--secondary); }
+
+        /* 日志面板 */
+        .log-panel {
+            background: #f8f9fa;
+            border-radius: 6px;
+            padding: 10px;
+            height: 100px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 13px;
+            color: #555;
+            border: 1px solid #eee;
+        }
+        .log-entry { margin-bottom: 4px; border-bottom: 1px dashed #eee; padding-bottom: 2px; }
+        .log-entry span { color: var(--primary); font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>🔍 二分查找 (Binary Search) 可视化</h1>
+
+    <div class="container">
+        <!-- 二分查找模块 -->
+        <div class="tab-content">
+            <div class="controls">
+                <input type="text" id="binaryArr" value="2, 5, 8, 12, 16, 23, 38, 56, 72, 91" placeholder="输入数组 (自动排序)">
+                <input type="number" id="binaryTarget" value="23" placeholder="目标" style="max-width: 80px;">
+                <button onclick="binary.init()">重置</button>
+                <button id="btn-binary-step" onclick="binary.step()" disabled>单步</button>
+                <button id="btn-binary-auto" onclick="binary.auto()" disabled>自动</button>
+            </div>
+            <div class="visual-area" id="binary-visual"></div>
+            <div class="log-panel" id="binary-log"></div>
+        </div>
+    </div>
+
+    <script>
+        // 通用工具函数
+        const Utils = {
+            log: (id, msg) => {
+                const panel = document.getElementById(id);
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `> ${msg}`;
+                panel.appendChild(entry);
+                panel.scrollTop = panel.scrollHeight;
+            },
+            clearLog: (id) => document.getElementById(id).innerHTML = '',
+            parseArray: (str) => str.split(/[,，\s]+/).map(n => parseInt(n.trim())).filter(n => !isNaN(n))
+        };
+
+        // ==========================================
+        // 二分查找 (Binary Search)
+        // ==========================================
+        const binary = {
+            data: [], target: null, low: 0, high: 0, mid: 0, timer: null, state: 'idle',
+
+            init: function() {
+                this.stop();
+                const raw = document.getElementById('binaryArr').value;
+                // 自动排序
+                this.data = Utils.parseArray(raw).sort((a,b) => a-b);
+                document.getElementById('binaryArr').value = this.data.join(', '); // 回填
+                
+                this.target = parseInt(document.getElementById('binaryTarget').value);
+                this.low = 0;
+                this.high = this.data.length - 1;
+                this.mid = -1;
+                this.state = 'running';
+
+                Utils.clearLog('binary-log');
+                Utils.log('binary-log', `初始化完成，查找范围 [0, ${this.high}]，目标值: <span>${this.target}</span>`);
+                this.render();
+
+                document.getElementById('btn-binary-step').disabled = false;
+                document.getElementById('btn-binary-auto').disabled = false;
+            },
+
+            render: function() {
+                const container = document.getElementById('binary-visual');
+                container.innerHTML = ''; // Clear
+
+                this.data.forEach((val, idx) => {
+                    const box = document.createElement('div');
+                    box.className = 'box';
+                    box.innerHTML = `${val}<span class="index">${idx}</span>`;
+                    
+                    // 范围外变暗
+                    if (this.state === 'running' && (idx < this.low || idx > this.high)) {
+                        box.classList.add('dimmed');
+                    }
+                    // 找到目标高亮
+                    if (this.state === 'found' && idx === this.mid) {
+                        box.classList.add('success');
+                    }
+
+                    // 添加指针
+                    if (this.state === 'running' || this.state === 'found') {
+                        if (idx === this.low) this.addPointer(box, 'L (Low)', 'p-blue');
+                        if (idx === this.high) {
+                            // 防重叠微调
+                            const p = this.addPointer(box, 'H (High)', 'p-orange');
+                            if (this.low === this.high) p.style.top = '-55px';
+                        } 
+                        if (idx === this.mid) {
+                             const p = this.addPointer(box, 'M (Mid)', 'p-green');
+                             // M 如果和 L 或 H 重叠，再往上
+                             if (this.mid === this.low || this.mid === this.high) p.style.top = '-55px';
+                             if (this.low === this.high) p.style.top = '-80px';
+                             box.classList.add('active');
+                        }
+                    }
+                    container.appendChild(box);
+                });
+            },
+
+            addPointer: function(el, txt, cls) {
+                const p = document.createElement('div');
+                p.className = `pointer ${cls}`;
+                p.innerText = txt;
+                el.appendChild(p);
+                return p;
+            },
+
+            step: function() {
+                if (this.state !== 'running') return;
+
+                if (this.low > this.high) {
+                    this.state = 'not_found';
+                    Utils.log('binary-log', `Low > High (${this.low} > ${this.high})，未找到目标 ${this.target}。`);
+                    this.stop();
+                    this.render();
+                    return;
+                }
+
+                // 计算 Mid
+                this.mid = Math.floor((this.low + this.high) / 2);
+                const midVal = this.data[this.mid];
+                
+                Utils.log('binary-log', `Low:${this.low}, High:${this.high} -> 检查 Mid:${this.mid} (值:${midVal})`);
+                this.render();
+
+                if (midVal === this.target) {
+                    this.state = 'found';
+                    Utils.log('binary-log', `<span>找到目标!</span> 索引: ${this.mid}，值: ${midVal}`);
+                    this.stop();
+                    this.render(); // 重绘显示绿色
+                } else if (midVal < this.target) {
+                    Utils.log('binary-log', `${midVal} < ${this.target}，向右查找 (Low = Mid + 1 → ${this.mid + 1})`);
+                    this.low = this.mid + 1;
+                } else {
+                    Utils.log('binary-log', `${midVal} > ${this.target}，向左查找 (High = Mid - 1 → ${this.mid - 1})`);
+                    this.high = this.mid - 1;
+                }
+            },
+
+            auto: function() {
+                if(this.state !== 'running') return;
+                document.getElementById('btn-binary-step').disabled = true;
+                document.getElementById('btn-binary-auto').disabled = true;
+                this.timer = setInterval(() => this.step(), 1500); // 稍慢一点便于观察
+            },
+            
+            stop: function() {
+                if(this.timer) clearInterval(this.timer);
+                document.getElementById('btn-binary-step').disabled = this.state === 'running' ? false : true;
+                document.getElementById('btn-binary-auto').disabled = this.state === 'running' ? false : true;
+            }
+        };
+
+        // 初始化二分查找
+        binary.init();
+    </script>
+</body>
+</html>

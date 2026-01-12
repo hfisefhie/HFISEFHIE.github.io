@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>基数排序可视化（修复版）</title>
+    <style>
+        :root {
+            --bg-body: #f8f9fa;
+            --primary: #f97316;      
+            --primary-hover: #ea580c;
+            --secondary: #10b981;    
+            --bucket-color: #3b82f6; 
+            --original-color: #6b7280;
+            --text-main: #1f2937;
+            --text-light: #64748b;
+            --transition: all 0.2s ease;
+
+            --block-size: 45px;
+            --gap: 10px;
+            --bucket-gap: 15px;
+            --container-max-height: 550px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        h1 {
+            color: var(--primary);
+            font-size: 22px;
+            font-weight: 500;
+            margin-bottom: 10px;
+            letter-spacing: 0.5px;
+        }
+
+        .principle-tip {
+            width: 100%;
+            max-width: 1200px;
+            padding: 10px;
+            background: linear-gradient(135deg, rgba(249, 115, 22, 0.1), rgba(249, 115, 22, 0.05));
+            border-left: 3px solid var(--primary);
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .principle-tip strong {
+            color: var(--primary);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+            padding: 20px;
+            overflow-x: auto;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+            padding: 12px;
+            background: #fafafa;
+            border-radius: 6px;
+        }
+
+        #radixArr {
+            flex-grow: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            outline: none;
+            font-size: 14px;
+            min-width: 200px;
+        }
+
+        #radixArr:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.1);
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            background-color: var(--primary);
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            min-width: 80px;
+            font-size: 14px;
+        }
+
+        .btn:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        .sort-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-height: 300px;
+            max-height: var(--container-max-height);
+            padding: 15px 0;
+        }
+
+        .array-row {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .array-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .array-title .tip-tag {
+            font-size: 12px;
+            padding: 2px 6px;
+            background: rgba(59, 130, 246, 0.1);
+            color: var(--bucket-color);
+            border-radius: 3px;
+        }
+
+        .array-title .current-digit {
+            font-size: 12px;
+            padding: 2px 6px;
+            background: rgba(249, 115, 22, 0.2);
+            color: var(--primary);
+            border-radius: 3px;
+            font-weight: bold;
+        }
+
+        .array-blocks {
+            display: flex;
+            gap: var(--gap);
+            flex-wrap: wrap;
+            align-items: center;
+            /* 限制当前数组的高度，避免堆积 */
+            max-height: 120px;
+            overflow-y: auto;
+            padding: 5px;
+            border-radius: 6px;
+            background: #fafafa;
+        }
+
+        .buckets-container {
+            display: flex;
+            gap: var(--bucket-gap);
+            flex-wrap: wrap;
+            margin-top: 5px;
+            justify-content: center;
+            /* 限制桶的高度 */
+            max-height: 200px;
+            overflow-y: auto;
+            padding: 5px;
+            border-radius: 6px;
+            background: #fafafa;
+        }
+
+        .bucket {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 10px;
+            border-radius: 6px;
+            background: #ffffff;
+            min-width: 80px;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .bucket-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: white;
+            background-color: var(--bucket-color);
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .bucket-blocks {
+            display: flex;
+            gap: var(--gap);
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .array-block {
+            width: var(--block-size);
+            height: var(--block-size);
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+            font-weight: 700;
+            color: white;
+            border: none;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: var(--transition);
+        }
+
+        .original-block { background: linear-gradient(135deg, var(--original-color), #4b5563); }
+        .current-block { background: linear-gradient(135deg, var(--primary), #ea580c); }
+        .bucket-block { background: linear-gradient(135deg, var(--bucket-color), #2563eb); }
+        .result-block { background: linear-gradient(135deg, var(--secondary), #059669); }
+
+        .current-step {
+            transform: scale(1.08);
+            box-shadow: 0 0 10px rgba(249, 115, 22, 0.3);
+            z-index: 2;
+        }
+
+        .log-panel {
+            margin-top: 15px;
+            padding: 8px;
+            height: 120px;
+            background: #f8f9fa;
+            border-radius: 4px;
+            border: 1px solid #eee;
+            overflow-y: auto;
+            font-family: Consolas, monospace;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .log-entry {
+            margin-bottom: 3px;
+            padding-bottom: 2px;
+            border-bottom: 1px dashed #eee;
+        }
+
+        .log-entry .explain {
+            color: var(--text-light);
+            font-size: 11px;
+            margin-left: 10px;
+        }
+
+        .log-entry span {
+            color: var(--primary);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 算法可视化实验室 - 基数排序</h1>
+    <div class="principle-tip" id="principleTip">
+        <strong>基数排序核心原理（LSD 低位优先）</strong>：1. 按“个位→十位→百位”依次分桶；2. 每轮分桶后合并为新数组；3. 重复直到所有位处理完
+    </div>
+    <div class="container">
+        <div class="controls">
+            <input type="text" id="radixArr" value="53, 3, 542, 748, 14, 214, 154, 63" placeholder="输入非负整数数组（逗号分隔）">
+            <button class="btn" id="resetBtn">重置</button>
+            <button class="btn" id="stepBtn" disabled>单步</button>
+            <button class="btn" id="autoBtn" disabled>自动</button>
+        </div>
+
+        <div class="sort-container">
+            <!-- 当前数组（每轮处理后更新） -->
+            <div class="array-row">
+                <div class="array-title" id="currentArrayTitle">
+                    当前数组 
+                    <span class="tip-tag">初始状态</span>
+                </div>
+                <div class="array-blocks" id="currentArray"></div>
+            </div>
+
+            <!-- 分桶阶段（仅显示当前轮次的桶） -->
+            <div class="array-row">
+                <div class="array-title">
+                    分桶阶段 
+                    <span class="tip-tag" id="bucketTip">待处理</span>
+                </div>
+                <div class="buckets-container" id="bucketsContainer"></div>
+            </div>
+
+            <!-- 每轮处理后的临时结果 -->
+            <div class="array-row" id="roundResultRow" style="display: none;">
+                <div class="array-title" id="roundResultTitle">
+                    处理完成
+                </div>
+                <div class="array-blocks" id="roundResultArray"></div>
+            </div>
+
+            <!-- 最终结果 -->
+            <div class="array-row" id="resultRow" style="display: none;">
+                <div class="array-title">
+                    最终有序数组
+                </div>
+                <div class="array-blocks" id="resultArray"></div>
+            </div>
+        </div>
+
+        <div class="log-panel" id="logPanel"></div>
+    </div>
+
+    <script>
+        const utils = {
+            updatePrincipleTip: function(phase, desc) {
+                const tipEl = document.getElementById('principleTip');
+                tipEl.innerHTML = `<strong>${phase}</strong>：${desc}`;
+            },
+
+            log: function(msg, explain = '') {
+                const panel = document.getElementById('logPanel');
+                const entry = document.createElement('div');
+                entry.className = 'log-entry';
+                entry.innerHTML = `> ${msg}${explain ? `<span class="explain">// ${explain}</span>` : ''}`;
+                panel.appendChild(entry);
+                panel.scrollTop = panel.scrollHeight;
+            },
+
+            clearLog: function() {
+                document.getElementById('logPanel').innerHTML = '';
+            },
+
+            createArrayBlock: function(value, className, isCurrent = false) {
+                const block = document.createElement('div');
+                block.className = `array-block ${className} ${isCurrent ? 'current-step' : ''}`;
+                block.textContent = value;
+                block.dataset.value = value;
+                return block;
+            },
+
+            // 渲染当前数组（仅显示最新的数组，无重复）
+            renderCurrentArray: function(arr, containerId, highlightIdx = -1) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                arr.forEach((value, idx) => {
+                    const block = this.createArrayBlock(
+                        value, 
+                        highlightIdx === idx ? 'current-block' : 'original-block', 
+                        highlightIdx === idx
+                    );
+                    container.appendChild(block);
+                });
+            },
+
+            // 渲染当前轮次的桶（仅显示当前轮次元素）
+            renderBuckets: function(buckets, containerId) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                for (let i = 0; i < 10; i++) {
+                    const bucket = buckets[i] || [];
+                    if (bucket.length === 0) continue; // 隐藏空桶，减少干扰
+                    const bucketEl = document.createElement('div');
+                    bucketEl.className = 'bucket';
+                    const titleEl = document.createElement('div');
+                    titleEl.className = 'bucket-title';
+                    titleEl.textContent = i;
+                    bucketEl.appendChild(titleEl);
+                    const blocksEl = document.createElement('div');
+                    blocksEl.className = 'bucket-blocks';
+                    bucket.forEach(value => {
+                        const block = this.createArrayBlock(value, 'bucket-block');
+                        blocksEl.appendChild(block);
+                    });
+                    bucketEl.appendChild(blocksEl);
+                    container.appendChild(bucketEl);
+                }
+            },
+
+            // 渲染每轮处理后的临时结果
+            renderRoundResult: function(arr, title, containerId) {
+                document.getElementById('roundResultTitle').textContent = title;
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                arr.forEach(value => {
+                    const block = this.createArrayBlock(value, 'original-block');
+                    container.appendChild(block);
+                });
+                document.getElementById('roundResultRow').style.display = 'flex';
+            },
+
+            renderResultArray: function(arr, containerId) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+                arr.forEach(value => {
+                    const block = this.createArrayBlock(value, 'result-block');
+                    container.appendChild(block);
+                });
+                document.getElementById('resultRow').style.display = 'flex';
+            },
+
+            getDigit: function(num, exp) {
+                return Math.floor(Math.abs(num) / exp) % 10;
+            },
+
+            getMaxDigits: function(arr) {
+                if (arr.length === 0) return 0;
+                const maxNum = Math.max(...arr);
+                return maxNum === 0 ? 1 : Math.floor(Math.log10(maxNum)) + 1;
+            }
+        };
+
+        const radixSort = {
+            rawArr: [],        // 原始数组（仅初始化一次）
+            currArr: [],       // 当前数组（每轮更新）
+            buckets: [],       // 当前轮次的桶（每轮清空）
+            maxDigits: 0,      // 最大位数
+            currentExp: 1,     // 当前处理的位（1=个位，10=十位）
+            currentRound: 1,   // 当前轮次（第1轮=个位）
+            step: 0,           // 0-初始化 1-分桶 2-合并 3-完成
+            currentIdx: 0,     // 当前处理的元素索引
+            isRunning: false,  
+            timer: null,       
+
+            init: function() {
+                // 解析输入（确保数组唯一，无重复）
+                const input = document.getElementById('radixArr').value.trim();
+                this.rawArr = [...new Set(input.split(/[,，\s]+/).map(Number).filter(n => !isNaN(n) && n >= 0))];
+                if (this.rawArr.length < 2) {
+                    alert('请输入至少2个不同的非负整数！');
+                    return;
+                }
+
+                // 重置所有状态
+                clearInterval(this.timer);
+                this.isRunning = false;
+                this.currArr = [...this.rawArr];
+                this.maxDigits = utils.getMaxDigits(this.rawArr);
+                this.currentExp = 1;
+                this.currentRound = 1;
+                this.buckets = Array.from({length: 10}, () => []);
+                this.step = 0;
+                this.currentIdx = 0;
+
+                // 重置UI
+                utils.clearLog();
+                utils.renderCurrentArray(this.currArr, 'currentArray');
+                utils.renderBuckets([], 'bucketsContainer');
+                document.getElementById('roundResultRow').style.display = 'none';
+                document.getElementById('resultRow').style.display = 'none';
+                document.getElementById('currentArrayTitle').innerHTML = `
+                    当前数组 
+                    <span class="tip-tag">初始状态</span>
+                `;
+                document.getElementById('bucketTip').textContent = '待处理';
+
+                utils.updatePrincipleTip('初始阶段', `最大数是${Math.max(...this.rawArr)}，共${this.maxDigits}位，从个位开始处理`);
+                utils.log(`初始化：原始数组 = [${this.rawArr.join(', ')}]`);
+                utils.log(`共需处理${this.maxDigits}轮（个位→十位→...）`);
+
+                // 绑定按钮
+                document.getElementById('resetBtn').onclick = () => this.init();
+                document.getElementById('stepBtn').onclick = () => this.stepExecute();
+                document.getElementById('autoBtn').onclick = () => this.autoExecute();
+
+                document.getElementById('stepBtn').disabled = false;
+                document.getElementById('autoBtn').disabled = false;
+                document.getElementById('autoBtn').textContent = '自动';
+            },
+
+            // 步骤1：按当前位分桶（仅处理当前数组的元素，无重复）
+            distributeToBuckets: function() {
+                const digitName = this.currentExp === 1 ? '个位' : this.currentExp === 10 ? '十位' : '百位';
+                document.getElementById('currentArrayTitle').innerHTML = `
+                    当前数组 
+                    <span class="current-digit">第${this.currentRound}轮：处理${digitName}</span>
+                `;
+                document.getElementById('bucketTip').textContent = `按${digitName}分桶（0-9号桶）`;
+                utils.updatePrincipleTip(`第${this.currentRound}轮（${digitName}）`, `按元素的${digitName}数字分桶`);
+
+                if (this.currentIdx >= this.currArr.length) {
+                    utils.log(`<span>第${this.currentRound}轮分桶完成</span>`, `所有元素按${digitName}分配到对应桶`);
+                    this.step = 2;
+                    this.currentIdx = 0;
+                    return;
+                }
+
+                const value = this.currArr[this.currentIdx];
+                const digit = utils.getDigit(value, this.currentExp);
+                this.buckets[digit].push(value); // 仅添加当前元素，无重复
+
+                utils.log(`将元素 ${value} 分配到 桶${digit}`, `该元素的${digitName}是 ${digit}`);
+                utils.renderCurrentArray(this.currArr, 'currentArray', this.currentIdx);
+                utils.renderBuckets(this.buckets, 'bucketsContainer');
+
+                this.currentIdx++;
+            },
+
+            // 步骤2：合并桶→生成当前轮次的新数组（长度与原数组一致）
+            mergeBuckets: function() {
+                const digitName = this.currentExp === 1 ? '个位' : this.currentExp === 10 ? '十位' : '百位';
+                // 合并桶（按0-9顺序，仅合并当前轮次的元素）
+                const mergedArr = [].concat(...this.buckets);
+                this.currArr = mergedArr; // 更新当前数组
+
+                // 展示本轮处理后的结果
+                utils.renderRoundResult(
+                    this.currArr, 
+                    `第${this.currentRound}轮（${digitName}）处理完成`, 
+                    'roundResultArray'
+                );
+                utils.log(`<span>第${this.currentRound}轮合并完成</span>`, `新数组：[${this.currArr.join(', ')}]`);
+
+                // 判断是否进入下一轮
+                this.currentExp *= 10;
+                this.currentRound++;
+                if (this.currentRound > this.maxDigits) {
+                    // 所有轮次完成
+                    utils.renderResultArray(this.currArr, 'resultArray');
+                    utils.log('<span>基数排序完成</span>', '最终有序数组生成');
+                    utils.updatePrincipleTip('排序完成', `共处理${this.maxDigits}轮，时间复杂度 O(d*(n+10))`);
+                    this.step = 3;
+                } else {
+                    // 重置状态，进入下一轮
+                    this.step = 1;
+                    this.currentIdx = 0;
+                    this.buckets = Array.from({length: 10}, () => []); // 清空桶
+                    const nextDigit = this.currentExp === 10 ? '十位' : '百位';
+                    utils.log(`准备第${this.currentRound}轮，处理${nextDigit}`);
+                    utils.renderCurrentArray(this.currArr, 'currentArray'); // 展示下一轮的初始数组
+                    utils.renderBuckets([], 'bucketsContainer'); // 清空桶展示
+                }
+            },
+
+            stepExecute: function() {
+                if (this.step === 3) return;
+
+                switch(this.step) {
+                    case 0:
+                        this.step = 1;
+                        this.distributeToBuckets();
+                        break;
+                    case 1:
+                        this.distributeToBuckets();
+                        break;
+                    case 2:
+                        this.mergeBuckets();
+                        break;
+                }
+            },
+
+            autoExecute: function() {
+                if (this.isRunning) {
+                    clearInterval(this.timer);
+                    this.isRunning = false;
+                    document.getElementById('autoBtn').textContent = '自动';
+                    return;
+                }
+
+                this.isRunning = true;
+                document.getElementById('autoBtn').textContent = '暂停';
+                
+                const getInterval = () => this.step === 1 ? 600 : 1200;
+
+                this.stepExecute();
+                this.timer = setInterval(() => {
+                    this.stepExecute();
+                    if (this.step === 3) {
+                        clearInterval(this.timer);
+                        this.isRunning = false;
+                        document.getElementById('autoBtn').textContent = '自动';
+                    }
+                }, getInterval());
+            }
+        };
+
+        window.addEventListener('load', () => {
+            radixSort.init();
+        });
+    </script>
+</body>
+</html>
